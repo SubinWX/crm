@@ -12,8 +12,10 @@ use App\Models\Client;
 use App\Models\Lookup;
 use App\Models\Project;
 use App\Models\User;
+use Database\Seeders\SuperAdminSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -224,5 +226,34 @@ class StaffManagementTest extends TestCase
         Livewire::actingAs($admin)->test(BankDetails::class)->call('delete', $account->id)->assertForbidden();
         Livewire::actingAs($super)->test(BankDetails::class)->call('delete', BankAccount::where('label', 'Savings')->value('id'));
         $this->assertSame(['Main current account', true], [BankAccount::sole()->label, BankAccount::sole()->is_default]);
+    }
+
+    public function test_the_super_admin_seeder_creates_the_account_from_env_settings_and_is_safe_to_repeat(): void
+    {
+        // Nothing set: nothing is created.
+        config(['seed.admin.email' => null, 'seed.admin.password' => null]);
+        $this->seed(SuperAdminSeeder::class);
+        $this->assertSame(0, User::count());
+        // A password that is too short is refused.
+        config(['seed.admin' => ['name' => 'Owner', 'email' => 'Owner@Example.test', 'password' => 'short', 'reset_password' => false]]);
+        $this->seed(SuperAdminSeeder::class);
+        $this->assertSame(0, User::count());
+
+        config(['seed.admin.password' => 'a-long-seed-password']);
+        $this->seed(SuperAdminSeeder::class);
+        $owner = User::sole();
+        $this->assertSame(['Owner', 'owner@example.test', User::ROLE_SUPER_ADMIN, true], [$owner->name, $owner->email, $owner->role, $owner->is_active]);
+        $this->assertTrue(Hash::check('a-long-seed-password', $owner->password));
+        $this->assertNotSame('a-long-seed-password', $owner->password);   // stored hashed
+
+        // Running it again changes nothing, even after the person chose a new password.
+        $owner->forceFill(['password' => 'their-own-new-password'])->save();
+        $this->seed(SuperAdminSeeder::class);
+        $this->assertSame(1, User::count());
+        $this->assertTrue(Hash::check('their-own-new-password', $owner->fresh()->password));
+        // Unless a reset is asked for on purpose.
+        config(['seed.admin.reset_password' => true]);
+        $this->seed(SuperAdminSeeder::class);
+        $this->assertTrue(Hash::check('a-long-seed-password', $owner->fresh()->password));
     }
 }

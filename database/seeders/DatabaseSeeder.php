@@ -46,6 +46,11 @@ class DatabaseSeeder extends Seeder
         }
 
         $this->seedStarterQuoteTemplates();
+
+        // The first Super Admin, when its login details are set in .env.
+        if (filled(config('seed.admin.email')) && filled(config('seed.admin.password'))) {
+            $this->call(SuperAdminSeeder::class);
+        }
     }
 
     /**
