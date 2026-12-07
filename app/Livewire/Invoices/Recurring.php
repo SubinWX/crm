@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Invoices;
 
+use App\Models\BankAccount;
 use App\Models\Client;
 use App\Models\RecurringInvoice;
 use Illuminate\Support\Facades\DB;
@@ -58,7 +59,7 @@ class Recurring extends Component
         $template = $id ? RecurringInvoice::with('items')->findOrFail($id) : null;
         $this->editingId = $template?->id;
         $this->form = [
-            'client_id' => (string) ($template->client_id ?? ''), 'name' => $template->name ?? '', 'frequency' => $template->frequency ?? 'monthly',
+            'client_id' => (string) ($template->client_id ?? ''), 'bank_account_id' => (string) ($template ? $template->bank_account_id : (BankAccount::where('is_default', true)->value('id') ?? '')), 'name' => $template->name ?? '', 'frequency' => $template->frequency ?? 'monthly',
             'next_date' => ($template?->next_date ?? today_local()->addMonthNoOverflow()->startOfMonth())->format('Y-m-d'),
             'end_date' => $template?->end_date?->format('Y-m-d') ?? '', 'due_days' => (string) ($template->due_days ?? setting('invoice_due_days', 15)),
             'tax_rate' => (string) (float) ($template->tax_rate ?? setting('invoice_default_tax_rate', 0)), 'notes' => (string) ($template->notes ?? ''),
@@ -76,6 +77,7 @@ class Recurring extends Component
     {
         $this->validate([
             'form.client_id' => ['required', 'exists:clients,id'],
+            'form.bank_account_id' => ['nullable', 'exists:bank_accounts,id'],
             'form.name' => ['required', 'string', 'max:255'],
             'form.frequency' => ['required', Rule::in(array_keys(RecurringInvoice::FREQUENCIES))],
             'form.next_date' => ['required', 'date'],
@@ -92,7 +94,8 @@ class Recurring extends Component
             'form.tax_rate' => 'tax rate', 'items.*.description' => 'description', 'items.*.quantity' => 'quantity', 'items.*.unit_price' => 'price']);
 
         DB::transaction(function () {
-            $data = collect($this->form)->map(fn ($v) => $v === '' ? null : $v)->all();
+            // Only the fields on the form, whatever else the browser sends.
+            $data = collect($this->form)->only(['client_id', 'bank_account_id', 'name', 'frequency', 'next_date', 'end_date', 'due_days', 'tax_rate', 'notes'])->map(fn ($v) => $v === '' ? null : $v)->all();
             $template = $this->editingId
                 ? tap(RecurringInvoice::findOrFail($this->editingId))->update($data)
                 : RecurringInvoice::create($data + ['created_by' => auth()->id()]);
@@ -148,6 +151,7 @@ class Recurring extends Component
 
         return view('livewire.invoices.recurring', [
             'templates' => $templates, 'monthly' => $monthly, 'activeCount' => $templates->where('active', true)->count(),
+            'banks' => $this->showForm ? BankAccount::orderByDesc('is_default')->orderBy('label')->get() : collect(),
             'clients' => $this->showForm ? Client::notArchived()->orderBy('name')->get(['id', 'name']) : collect(),
             'formTotal' => collect($this->items)->sum(fn ($i) => (float) ($i['quantity'] ?: 0) * (float) ($i['unit_price'] ?: 0)),
         ]);

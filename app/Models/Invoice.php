@@ -85,6 +85,12 @@ class Invoice extends Model
         return $this->belongsTo(RecurringInvoice::class);
     }
 
+    /** The bank account printed on the invoice for the client to pay into, if one was chosen. */
+    public function bankAccount(): BelongsTo
+    {
+        return $this->belongsTo(BankAccount::class);
+    }
+
     /** Tracked hours charged on this invoice. */
     public function timeEntries(): HasMany
     {

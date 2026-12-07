@@ -3,7 +3,9 @@
 namespace App\Livewire\Invoices;
 
 use App\Models\Invoice;
+use App\Models\ReminderLog;
 use App\Support\WhatsApp;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Component;
@@ -74,14 +76,31 @@ class Show extends Component
         $this->dispatch('toast', message: 'Invoice voided.');
     }
 
-    public function deleteDraft()
+    /** A draft can be deleted by anyone in finance. An invoice that was already sent, only by a Super Admin. */
+    public function canDelete(): bool
     {
-        abort_unless($this->invoice->status === 'draft', 422);
+        return $this->invoice->status === 'draft' || auth()->user()->isSuperAdmin();
+    }
+
+    /** Removes the invoice for good. Payments applied to it must be taken off first, so no money goes missing. */
+    public function delete()
+    {
+        abort_unless($this->canDelete(), 403);
+        if ($this->invoice->allocations()->exists()) {
+            $this->dispatch('toast', message: 'Remove the payments applied to this invoice before deleting it.', type: 'error');
+
+            return null;
+        }
+        $number = $this->invoice->number;
+        DB::transaction(function () {
+            ReminderLog::where('subject_type', 'invoice')->where('subject_id', $this->invoice->id)
+                ->whereNull('sent_at')->whereNull('cancelled_at')->update(['cancelled_at' => now()]);
+            $this->invoice->delete();
+        });
         if ($this->invoice->uploaded_pdf_path) {
             Storage::disk('local')->delete($this->invoice->uploaded_pdf_path);
         }
-        $this->invoice->delete();
-        session()->flash('status', 'Draft invoice deleted.');
+        session()->flash('status', 'Invoice '.$number.' deleted.');
 
         return $this->redirectRoute('invoices.index');
     }
@@ -111,8 +130,8 @@ class Show extends Component
 
     public function render()
     {
-        $this->invoice->load(['client', 'items', 'creator', 'quote', 'allocations.payment.method', 'allocations.payment.receiver']);
+        $this->invoice->load(['client', 'items', 'creator', 'quote', 'bankAccount', 'recurringInvoice', 'allocations.payment.method', 'allocations.payment.receiver']);
 
-        return view('livewire.invoices.show')->title('Invoice '.$this->invoice->number);
+        return view('livewire.invoices.show', ['canDelete' => $this->canDelete()])->title('Invoice '.$this->invoice->number);
     }
 }

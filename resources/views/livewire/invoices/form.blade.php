@@ -6,16 +6,32 @@
     <form wire:submit="save" class="space-y-5">
         <section class="card">
             <div class="grid gap-4 p-4 md:grid-cols-2 xl:grid-cols-4">
-                <x-field label="Client" name="form.client_id" required class="md:col-span-2">
+                <x-field label="Client" name="form.client_id" required class="md:col-span-2" :hint="$canAddClient ? 'Not in the list? Choose “Someone not in the list” and type the name.' : null">
                     <select class="input" wire:model.live="form.client_id">
                         <option value="">Select client…</option>
+                        @if ($canAddClient) <option value="{{ \App\Livewire\Invoices\Form::NEW_CLIENT }}">＋ Someone not in the list (type a name)</option> @endif
                         @foreach ($clients as $c) <option value="{{ $c->id }}">{{ $c->name }}</option> @endforeach
                     </select>
                 </x-field>
-                <x-field label="Recipient" name="form.contact_id" hint="Who the invoice is addressed to. Manage contacts on the client profile." class="md:col-span-2">
-                    <select class="input" wire:model="form.contact_id" @disabled($contacts->isEmpty())>
-                        <option value="">The client (no named recipient)</option>
-                        @foreach ($contacts as $contact) <option value="{{ $contact->id }}">{{ $contact->label() }}</option> @endforeach
+                @if ($form['client_id'] === \App\Livewire\Invoices\Form::NEW_CLIENT)
+                    <x-field label="Client name" name="form.new_client_name" required hint="Added to your Clients list when the invoice is saved." class="md:col-span-2">
+                        <input class="input" type="text" wire:model="form.new_client_name" placeholder="e.g. Sunrise Traders">
+                    </x-field>
+                @else
+                    <x-field label="Recipient" name="form.contact_id" hint="Who the invoice is addressed to. Manage contacts on the client profile." class="md:col-span-2">
+                        <select class="input" wire:model.live="form.contact_id" @disabled($contacts->isEmpty())>
+                            <option value="">The client (no named recipient)</option>
+                            @foreach ($contacts as $contact) <option value="{{ $contact->id }}">{{ $contact->label() }}</option> @endforeach
+                        </select>
+                    </x-field>
+                @endif
+                <x-field label="Client email" name="form.recipient_email" hint="Filled in from the client. Type another address if this invoice goes somewhere else." class="md:col-span-2">
+                    <input class="input" type="email" wire:model="form.recipient_email" placeholder="name@example.com" wire:key="email-{{ $form['client_id'] }}-{{ $form['contact_id'] }}">
+                </x-field>
+                <x-field label="Bank account for payment" name="form.bank_account_id" :hint="$banks->isEmpty() ? 'No bank accounts saved yet. Add one in Administration → Bank Details.' : 'Its details are printed on the invoice under “Bank details”.'" class="md:col-span-2">
+                    <select class="input" wire:model="form.bank_account_id" @disabled($banks->isEmpty())>
+                        <option value="">Do not show bank details</option>
+                        @foreach ($banks as $bank) <option value="{{ $bank->id }}">{{ $bank->optionLabel() }}</option> @endforeach
                     </select>
                 </x-field>
                 <x-field label="Invoice number" name="form.number" required><input class="input" type="text" wire:model="form.number"></x-field>
@@ -72,6 +88,9 @@
                 </table>
             </div>
             @error('items') <p class="field-error px-4 pb-3">{{ $message }}</p> @enderror
+            <p class="px-4 pb-3 text-xs text-stone-500">Shortcuts you can type in a line or in the notes:
+                @foreach (['{month}', '{year}', '{previous year}', '{next year}', '{previous month}', '{next month}'] as $token) <code class="rounded bg-stone-100 px-1">{{ $token }}</code> @endforeach
+                They become the real month or year of the invoice date, for example “Hosting {year}-{next year}” reads “Hosting {{ $periodExample }}”.</p>
 
             <div class="grid gap-6 border-t border-stone-200 p-4 md:grid-cols-2">
                 <x-field label="Notes (printed on the invoice)" name="form.notes"><x-editor model="form.notes" :value="$form['notes']" min-height="6rem" label="Notes" /></x-field>
@@ -99,6 +118,31 @@
                 </div>
             </div>
         </section>
+
+        @if ($canRepeat)
+            <section class="card p-4">
+                <label class="flex items-start gap-3">
+                    <input type="checkbox" class="mt-1" wire:model.live="form.repeat">
+                    <span>
+                        <span class="font-medium text-stone-900">Repeat this invoice</span>
+                        <span class="block text-sm text-stone-500">For yearly renewals or a monthly retainer. The same invoice is raised again by itself as a draft, for you to check and send.</span>
+                    </span>
+                </label>
+                @if ($form['repeat'])
+                    <div class="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+                        <x-field label="How often" name="form.repeat_frequency" required>
+                            <select class="input" wire:model.live="form.repeat_frequency">
+                                @foreach (\App\Models\RecurringInvoice::FREQUENCIES as $key => $label) <option value="{{ $key }}">{{ $label }}</option> @endforeach
+                            </select>
+                        </x-field>
+                        <x-field label="Stop after" name="form.repeat_end" hint="Leave empty to keep going."><input class="input" type="date" wire:model="form.repeat_end"></x-field>
+                        <p class="self-center text-sm text-stone-600 md:col-span-2">Next one: <strong class="text-stone-900">{{ $nextRepeat }}</strong>. You can pause or change it later in Finance → Recurring Invoices.</p>
+                    </div>
+                @endif
+            </section>
+        @elseif ($invoice?->recurringInvoice)
+            <p class="text-sm text-stone-500">This invoice was raised by the recurring invoice “{{ $invoice->recurringInvoice->name }}”. Change how it repeats in <a class="link" href="{{ route('invoices.recurring') }}">Recurring Invoices</a>.</p>
+        @endif
 
         <div class="flex justify-end gap-2">
             <a href="{{ $invoice ? route('invoices.show', $invoice) : route('invoices.index') }}" class="btn-secondary">Cancel</a>

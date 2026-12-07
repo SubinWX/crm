@@ -185,6 +185,13 @@
                         <li>Download the PDF, send it to the client, then click <strong>Mark as Sent</strong>.</li>
                         <li>If the invoice was issued from another tool, upload that PDF under <em>Copy sent outside the CRM</em>.</li>
                     </ol>
+                    <ul>
+                        <li><strong>Someone not in the list</strong> — in the Client list choose <em>Someone not in the list</em> and type the name. They are added to Clients when the invoice is saved.</li>
+                        <li><strong>Client email</strong> — filled in from the client or the chosen recipient; type another address if this invoice goes somewhere else.</li>
+                        <li><strong>Bank account for payment</strong> — pick one of the accounts saved in Administration → Bank Details and its details are printed on the invoice.</li>
+                        <li><strong>Repeat this invoice</strong> — tick it for a yearly renewal or a monthly retainer; the next one is raised by itself as a draft.</li>
+                        <li><strong>Delete invoice</strong> — under <em>Other actions</em>. Drafts can be deleted by anyone in finance; an invoice that was already sent, only by a Super Admin, and only after its payments are removed. Voiding keeps the record and is usually the safer choice.</li>
+                    </ul>
                     <h3>Payments</h3>
                     <ol>
                         <li><strong>Record Payment</strong> from an invoice, a client, or Finance → Payments.</li>
@@ -386,7 +393,7 @@
                 <section id="finance-extras" class="card p-5 text-sm leading-relaxed text-stone-700">
                     <h2>Recurring invoices, billing hours and reports</h2>
                     <ul>
-                        <li><strong>Finance → Recurring Invoices</strong> — for retainers and maintenance plans. Set the client, the lines, how often and the next date. On that date a <em>draft</em> invoice is raised for you to check and send; nothing is sent by itself. Write <code>{month}</code> and <code>{year}</code> in a line and each invoice shows its own month. You can pause one, set a last date, or press <em>Raise now</em>.</li>
+                        <li><strong>Finance → Recurring Invoices</strong> — for retainers and maintenance plans. Set the client, the lines, how often and the next date. On that date a <em>draft</em> invoice is raised for you to check and send; nothing is sent by itself. Write <code>{month}</code> and <code>{year}</code> in a line and each invoice shows its own month; <code>{previous year}</code>, <code>{next year}</code>, <code>{previous month}</code> and <code>{next month}</code> give the one before or after. You can also tick <em>Repeat this invoice</em> while creating an ordinary invoice. You can pause one, set a last date, or press <em>Raise now</em>.</li>
                         <li><strong>Bill hours</strong> (on a project page) — turns the billable hours logged on the project that have not been invoiced into a draft invoice at an hourly rate, as one line or one line per person. Those hours are then marked as billed so they are not charged twice; deleting or voiding the invoice frees them.</li>
                         <li><strong>Finance → Reports</strong> — money received, money spent and profit for each month; income by client; what clients still owe, grouped by how late it is; and how many leads were won. Choose the financial year, the calendar year or the last 12 months at the top.</li>
                     </ul>

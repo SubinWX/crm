@@ -37,6 +37,7 @@
                         @if ($clientLogo = \App\Support\Branding::pdfImage($invoice->client->logo_path, 110, 34)) <img src="{{ $clientLogo['src'] }}" alt="" width="{{ $clientLogo['width'] }}" height="{{ $clientLogo['height'] }}" style="width: {{ $clientLogo['width'] }}px; height: {{ $clientLogo['height'] }}px; margin-bottom: 5px;"><br> @endif
                         <div style="font-size: 12.5px; font-weight: bold;">{{ $invoice->client->name }}</div>
                         @if ($billTo) <div>{{ $billTo }}</div> @endif
+                        @if ($invoice->recipient_email) <div class="muted">{{ $invoice->recipient_email }}</div> @endif
                         <div class="muted">{!! nl2br(e($invoice->client->billing_address)) !!}</div>
                         @if ($gst)
                             <div class="muted">GSTIN: {{ $invoice->client_gstin ?: 'Unregistered' }}</div>
@@ -88,6 +89,14 @@
                 @if ($invoice->notes)
                     <div class="label">Notes</div>
                     <div class="rich" style="margin-top: 2px;">{!! \App\Support\RichText::render($invoice->notes) !!}</div>
+                @endif
+                @if ($invoice->bankAccount)
+                    <div class="label" style="margin-top: 10px;">Bank details</div>
+                    <table class="kv" style="margin-top: 2px; width: auto;">
+                        @foreach ($invoice->bankAccount->details() as $label => $value)
+                            <tr><td class="k" style="padding-right: 12px;">{{ $label }}</td><td><strong>{{ $value }}</strong></td></tr>
+                        @endforeach
+                    </table>
                 @endif
             </td>
             <td style="vertical-align: top;">

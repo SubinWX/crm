@@ -28,6 +28,12 @@ class BankAccount extends Model
         ], fn ($value) => filled($value));
     }
 
+    /** How it reads in a list to choose from: its label, the bank and the last four digits. */
+    public function optionLabel(): string
+    {
+        return $this->label.' · '.$this->bank_name.' ··'.substr((string) $this->account_number, -4);
+    }
+
     /** Everything as plain text, one detail per line, ready to paste into an email or WhatsApp message. */
     public function asText(): string
     {

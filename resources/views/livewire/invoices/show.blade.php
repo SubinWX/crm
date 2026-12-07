@@ -41,7 +41,8 @@
                         <div><dt class="label">Place of supply</dt><dd>{{ \App\Support\Gst::stateName($invoice->place_of_supply) }}</dd></div>
                         <div><dt class="label">Client GSTIN</dt><dd class="font-mono">{{ $invoice->client_gstin ?: 'Unregistered (B2C)' }}</dd></div>
                     @endif
-                    @if ($invoice->recipient_name) <div class="sm:col-span-2"><dt class="label">Recipient</dt><dd>{{ $invoice->recipient_name }} <span class="text-stone-500">{{ $invoice->recipient_email }}</span></dd></div> @endif
+                    @if ($invoice->recipient_name || $invoice->recipient_email) <div class="sm:col-span-2"><dt class="label">{{ $invoice->recipient_name ? 'Recipient' : 'Client email' }}</dt><dd class="break-words">{{ $invoice->recipient_name }} <span class="{{ $invoice->recipient_name ? 'text-stone-500' : '' }}">{{ $invoice->recipient_email }}</span></dd></div> @endif
+                    @if ($invoice->recurringInvoice) <div class="sm:col-span-2"><dt class="label">Repeats</dt><dd>{{ \App\Models\RecurringInvoice::FREQUENCIES[$invoice->recurringInvoice->frequency] ?? '' }}@if ($invoice->recurringInvoice->active && ! $invoice->recurringInvoice->isFinished()) · next on {{ fmt_date($invoice->recurringInvoice->next_date) }} @else · stopped @endif · <a class="link" href="{{ route('invoices.recurring') }}">Recurring Invoices</a></dd></div> @endif
                     @if ($invoice->quote) <div class="sm:col-span-2"><dt class="label">Raised from quote</dt><dd>@can('sales.manage')<a class="link font-mono" href="{{ route('quotes.show', $invoice->quote) }}">{{ $invoice->quote->number }}</a>@else<span class="font-mono">{{ $invoice->quote->number }}</span>@endcan · revision {{ $invoice->quote_revision }} · <a class="link" href="{{ route('quotes.revision', [$invoice->quote, $invoice->quote_revision]) }}">issued PDF</a></dd></div> @endif
                 </dl>
                 <div class="table-wrap">
@@ -68,6 +69,21 @@
                 </div>
                 @if ($invoice->notes) <div class="rich border-t border-stone-200 p-4 text-sm text-stone-600">{{ rich($invoice->notes) }}</div> @endif
             </section>
+
+            @if ($invoice->bankAccount)
+                <section class="card" x-data="{ copied: false }">
+                    <div class="card-header">
+                        <h2 class="card-title">Bank details for payment</h2>
+                        <button type="button" class="btn-secondary btn-sm" x-on:click="navigator.clipboard.writeText(@js($invoice->bankAccount->asText())).then(() => { copied = true; setTimeout(() => copied = false, 2000) })"><span x-show="!copied">Copy all</span><span x-show="copied" x-cloak>Copied</span></button>
+                    </div>
+                    <dl class="divide-y divide-stone-100 text-sm">
+                        @foreach ($invoice->bankAccount->details() as $label => $value)
+                            <div class="grid grid-cols-[9rem_1fr] gap-3 px-4 py-2"><dt class="text-stone-500">{{ $label }}</dt><dd class="min-w-0 break-words text-stone-900">{{ $value }}</dd></div>
+                        @endforeach
+                    </dl>
+                    <p class="border-t border-stone-100 px-4 py-2 text-xs text-stone-500">Printed on the PDF.@if ($invoice->status === 'draft') Change the account with <a class="link" href="{{ route('invoices.edit', $invoice) }}">Edit draft</a>.@endif</p>
+                </section>
+            @endif
 
             <section class="card">
                 <div class="card-header"><h2 class="card-title">Payments applied</h2></div>
@@ -113,15 +129,20 @@
                 </div>
             </section>
 
-            @if ($invoice->status !== 'void')
+            @if ($invoice->status !== 'void' || $canDelete)
                 <section class="card">
                     <div class="card-header"><h2 class="card-title">Other actions</h2></div>
                     <div class="flex flex-wrap gap-2 p-4">
-                        <button type="button" class="btn-danger" wire:click="void" wire:confirm="Void {{ $invoice->number }}? It will no longer count towards the client’s pending amount.">Void invoice</button>
-                        @if ($invoice->status === 'draft')
-                            <button type="button" class="btn-danger" wire:click="deleteDraft" wire:confirm="Delete this draft permanently?">Delete draft</button>
+                        @if ($invoice->status !== 'void')
+                            <button type="button" class="btn-danger" wire:click="void" wire:confirm="Void {{ $invoice->number }}? It will no longer count towards the client’s pending amount.">Void invoice</button>
+                        @endif
+                        @if ($canDelete)
+                            <button type="button" class="btn-danger" wire:click="delete" wire:confirm="{{ $invoice->status === 'draft' ? 'Delete this draft permanently?' : 'Delete invoice '.$invoice->number.' permanently? It cannot be brought back, and its number will be missing from your invoice series.' }}">Delete invoice</button>
                         @endif
                     </div>
+                    @if ($canDelete && $invoice->status !== 'draft')
+                        <p class="border-t border-stone-100 px-4 py-2 text-xs text-stone-500">Voiding keeps the invoice on record; deleting removes it completely. If it was already given to a client, voiding is usually the safer choice.</p>
+                    @endif
                 </section>
             @endif
         </div>

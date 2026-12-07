@@ -31,6 +31,11 @@ class RecurringInvoice extends Model
         return $this->belongsTo(Client::class);
     }
 
+    public function bankAccount(): BelongsTo
+    {
+        return $this->belongsTo(BankAccount::class);
+    }
+
     public function items(): HasMany
     {
         return $this->hasMany(RecurringInvoiceItem::class)->orderBy('sort_order')->orderBy('id');
@@ -59,10 +64,21 @@ class RecurringInvoice extends Model
         return $this->end_date !== null && $this->next_date->gt($this->end_date);
     }
 
-    /** "{month}" and "{year}" in a line become the month the invoice is for, e.g. "Maintenance - November 2026". */
-    public static function fillPeriod(string $text, Carbon $date): string
+    /**
+     * "{month}" and "{year}" in a line become the month the invoice is for, e.g. "Maintenance - November 2026".
+     * "{previous year}", "{next year}", "{previous month}" and "{next month}" give the one before or after,
+     * e.g. "Hosting {year}-{next year}" reads "Hosting 2026-2027". Capitals, spaces and underscores do not matter.
+     */
+    public static function fillPeriod(string $text, \DateTimeInterface $date): string
     {
-        return strtr($text, ['{month}' => $date->format('F'), '{year}' => $date->format('Y')]);
+        return (string) preg_replace_callback('/\{\s*(?:(previous|prev|last|next)[\s_]*)?(month|year)\s*\}/i', function (array $m) use ($date) {
+            $step = match (strtolower($m[1])) {
+                '' => 0, 'next' => 1, default => -1
+            };
+            $month = Carbon::parse($date->format('Y-m-01'));
+
+            return strtolower($m[2]) === 'year' ? (string) ((int) $date->format('Y') + $step) : $month->addMonthsNoOverflow($step)->format('F');
+        }, $text);
     }
 
     /**
@@ -83,7 +99,8 @@ class RecurringInvoice extends Model
                 'number' => Invoice::nextNumber(), 'client_id' => $template->client_id, 'recurring_invoice_id' => $template->id,
                 'invoice_date' => $date->toDateString(), 'planned_send_date' => $date->toDateString(),
                 'due_date' => $date->copy()->addDays($template->due_days)->toDateString(),
-                'currency' => setting('currency', 'INR'), 'tax_rate' => $template->tax_rate, 'notes' => $template->notes,
+                'currency' => setting('currency', 'INR'), 'tax_rate' => $template->tax_rate,
+                'notes' => filled($template->notes) ? self::fillPeriod((string) $template->notes, $date) : null, 'bank_account_id' => $template->bank_account_id,
                 'status' => 'draft', 'created_by' => $template->created_by,
             ]);
             foreach ($template->items as $position => $item) {

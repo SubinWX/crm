@@ -38,7 +38,7 @@ class InvoicePdf
 
     public static function make(Invoice $invoice): \Barryvdh\DomPDF\PDF
     {
-        $invoice->loadMissing(['client', 'items']);
+        $invoice->loadMissing(['client', 'items', 'bankAccount']);
 
         return Pdf::loadView('pdf.invoice', ['invoice' => $invoice])->setPaper('a4')->setOption(['isFontSubsettingEnabled' => true, 'isRemoteEnabled' => false]);
     }

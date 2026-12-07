@@ -55,6 +55,9 @@
                     <x-field label="Stop after" name="form.end_date" hint="Leave empty to keep going."><input class="input" type="date" wire:model="form.end_date"></x-field>
                     <x-field label="Days to pay" name="form.due_days" required><input class="input" type="number" min="0" wire:model="form.due_days"></x-field>
                     <x-field label="Tax rate %" name="form.tax_rate" required><input class="input" type="number" step="0.01" min="0" wire:model="form.tax_rate"></x-field>
+                    <x-field label="Bank account for payment" name="form.bank_account_id">
+                        <select class="input" wire:model="form.bank_account_id"><option value="">Do not show bank details</option>@foreach ($banks as $bank) <option value="{{ $bank->id }}">{{ $bank->optionLabel() }}</option> @endforeach</select>
+                    </x-field>
                 </div>
 
                 <div>
@@ -74,7 +77,7 @@
                         <button type="button" class="btn-secondary btn-sm" wire:click="addItem"><x-icon name="plus" /> Add line</button>
                         <p class="text-sm text-stone-700">Each invoice, before tax: <strong class="text-stone-900">{{ money($formTotal) }}</strong></p>
                     </div>
-                    <p class="mt-1 text-xs text-stone-500">Write <code class="rounded bg-stone-100 px-1">{month}</code> and <code class="rounded bg-stone-100 px-1">{year}</code> in a line and each invoice shows its own month, for example “November 2026”.</p>
+                    <p class="mt-1 text-xs text-stone-500">Write <code class="rounded bg-stone-100 px-1">{month}</code> and <code class="rounded bg-stone-100 px-1">{year}</code> in a line and each invoice shows its own month, for example “November 2026”. For a yearly renewal, <code class="rounded bg-stone-100 px-1">{previous year}</code> and <code class="rounded bg-stone-100 px-1">{next year}</code> give the year before or after, so “Hosting {year}-{next year}” reads “Hosting {{ \App\Models\RecurringInvoice::fillPeriod('{year}-{next year}', today_local()) }}”. <code class="rounded bg-stone-100 px-1">{previous month}</code> and <code class="rounded bg-stone-100 px-1">{next month}</code> work the same way.</p>
                 </div>
                 <x-field label="Notes printed on the invoice" name="form.notes"><textarea class="input" rows="2" wire:model="form.notes"></textarea></x-field>
                 <div class="flex justify-end gap-2">
