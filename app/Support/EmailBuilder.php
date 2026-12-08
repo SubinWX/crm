@@ -17,7 +17,22 @@ class EmailBuilder
         'modern' => 'Modern: coloured top line, name in colour, logo on the right',
         'compact' => 'Compact: no photo, a few short lines',
         'showcase' => 'Showcase: large photo, logo on the right, icons, a highlight line and a banner below',
+        'custom' => 'Custom: paste your own HTML code from a designer or another tool',
     ];
+
+    /** The longest pasted signature that is accepted, in characters. Room for a small picture built into the code. */
+    public const CUSTOM_HTML_MAX = 200000;
+
+    /** What a pasted signature may contain. Anything else is unwrapped (its text is kept) or removed. */
+    protected const CUSTOM_TAGS = ['a', 'abbr', 'b', 'big', 'blockquote', 'br', 'center', 'col', 'colgroup', 'div', 'em', 'font', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'i', 'img',
+        'li', 'ol', 'p', 'pre', 's', 'small', 'span', 'strike', 'strong', 'sub', 'sup', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr', 'u', 'ul'];
+
+    /** Removed together with everything inside them. */
+    protected const CUSTOM_DROPPED = ['script', 'style', 'iframe', 'frame', 'frameset', 'object', 'embed', 'applet', 'form', 'input', 'button', 'select', 'option', 'textarea',
+        'link', 'meta', 'base', 'title', 'head', 'svg', 'math', 'noscript', 'template', 'audio', 'video', 'source', 'canvas', 'map', 'area'];
+
+    protected const CUSTOM_ATTRIBUTES = ['style', 'href', 'src', 'alt', 'title', 'width', 'height', 'align', 'valign', 'border', 'cellpadding', 'cellspacing', 'bgcolor', 'color', 'face', 'size',
+        'colspan', 'rowspan', 'target', 'dir', 'lang', 'role', 'nowrap'];
 
     public const TEMPLATE_LAYOUTS = [
         'clean' => 'Clean: logo on white, coloured line under it',
@@ -54,6 +69,89 @@ class EmailBuilder
     public static function e(?string $value): string
     {
         return htmlspecialchars(trim((string) $value), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+
+    /**
+     * A pasted signature made safe to show and to copy: tables, text, links and pictures with their inline
+     * styles are kept; scripts, forms, frames, style sheets, "on click" handlers and links that are not
+     * http(s), mailto or tel are removed. A whole page may be pasted; only what is inside its body is used.
+     */
+    public static function cleanHtml(?string $html): string
+    {
+        $html = trim(mb_substr((string) $html, 0, self::CUSTOM_HTML_MAX));
+        if ($html === '') {
+            return '';
+        }
+        if (preg_match('~<body\b[^>]*>(.*?)(</body>|$)~is', $html, $m)) {
+            $html = $m[1];
+        }
+        $html = preg_replace('~<!--.*?-->|<!DOCTYPE[^>]*>|</?(html|body)\b[^>]*>~is', '', $html);
+
+        $dom = new \DOMDocument;
+        $previous = libxml_use_internal_errors(true);
+        $dom->loadHTML('<?xml encoding="UTF-8"><div id="crm-root">'.$html.'</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD | LIBXML_NONET);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        $root = (new \DOMXPath($dom))->query('//div[@id="crm-root"]')->item(0);
+        if (! $root) {
+            return '';
+        }
+        self::cleanNode($root);
+
+        $out = '';
+        foreach ($root->childNodes as $child) {
+            $out .= $dom->saveHTML($child);
+        }
+
+        return trim($out);
+    }
+
+    protected static function cleanNode(\DOMNode $node): void
+    {
+        foreach (iterator_to_array($node->childNodes) as $child) {
+            if ($child instanceof \DOMComment || $child instanceof \DOMProcessingInstruction || $child instanceof \DOMCdataSection) {
+                $node->removeChild($child);
+
+                continue;
+            }
+            if (! $child instanceof \DOMElement) {
+                continue;
+            }
+            $tag = strtolower($child->nodeName);
+            if (in_array($tag, self::CUSTOM_DROPPED, true)) {
+                $node->removeChild($child);
+
+                continue;
+            }
+            self::cleanNode($child);
+            if (! in_array($tag, self::CUSTOM_TAGS, true)) {
+                // An unknown tag: keep what is inside it, drop the tag itself.
+                while ($child->firstChild) {
+                    $node->insertBefore($child->firstChild, $child);
+                }
+                $node->removeChild($child);
+
+                continue;
+            }
+            foreach (iterator_to_array($child->attributes) as $attribute) {
+                $name = strtolower($attribute->nodeName);
+                $value = trim($attribute->nodeValue);
+                $keep = in_array($name, self::CUSTOM_ATTRIBUTES, true) && match ($name) {
+                    'href' => (bool) preg_match('~^(https?://|mailto:|tel:|#)~i', $value),
+                    'src' => (bool) preg_match('~^(https?://|data:image/(png|jpe?g|gif|webp);base64,[a-z0-9+/=\s]+$)~i', $value),
+                    // No scripts hidden in a style, and nothing that loads from an address other than http(s).
+                    'style' => ! preg_match('~expression\s*\(|javascript:|vbscript:|behaviou?r\s*:|-moz-binding|@import|url\s*\(\s*[\'"]?\s*(?!https?://)~i', preg_replace('~/\*.*?\*/|\\\\[0-9a-f]{1,6}\s?|\\\\~is', '', $value)),
+                    'target' => in_array(strtolower($value), ['_blank', '_self'], true),
+                    default => true,
+                };
+                if (! $keep) {
+                    $child->removeAttribute($attribute->nodeName);
+                }
+            }
+            if ($tag === 'a' && strtolower($child->getAttribute('target')) === '_blank') {
+                $child->setAttribute('rel', 'noopener noreferrer');
+            }
+        }
     }
 
     /** Escaped text with its line breaks kept as <br>. */
@@ -136,6 +234,8 @@ class EmailBuilder
             'linkedin' => '', 'facebook' => '', 'instagram' => '', 'x' => '', 'youtube' => '', 'whatsapp' => '', 'note' => '',
             // Showcase layout: colour behind a cut-out photo, a highlighted line with a link, and a wide banner image.
             'photo_bg' => '', 'highlight_label' => '', 'highlight_text' => '', 'highlight_url' => '', 'banner_url' => '', 'banner_link' => '',
+            // Custom layout: the person's own HTML code, shown as it is (after scripts and the like are removed).
+            'custom_html' => '',
         ];
     }
 
@@ -216,6 +316,9 @@ class EmailBuilder
     public static function signature(array $data): string
     {
         $d = array_merge(self::signatureDefaults(), array_map(fn ($v) => is_string($v) ? $v : (string) $v, $data));
+        if ($d['layout'] === 'custom') {
+            return self::cleanHtml($d['custom_html']);
+        }
         $font = self::font($d['font']);
         $accent = self::color($d['accent'], Branding::shade(600));
         $text = self::color($d['text_color'], '#1c1917');

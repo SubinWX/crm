@@ -35,7 +35,8 @@ class EmailToolsTest extends TestCase
 
     public function test_signatures_are_table_based_escaped_and_come_in_three_layouts(): void
     {
-        foreach (array_keys(EmailBuilder::SIGNATURE_LAYOUTS) as $layout) {
+        // The ready-made layouts; Custom (pasted code) has its own test below.
+        foreach (array_diff(array_keys(EmailBuilder::SIGNATURE_LAYOUTS), ['custom']) as $layout) {
             $html = EmailBuilder::signature($this->details(['layout' => $layout]));
 
             // Laid out with tables and inline styles only: nothing email programs strip or block.
@@ -304,5 +305,49 @@ class EmailToolsTest extends TestCase
         $this->assertNull($template->fresh());
         $this->flushSession()->actingAs($staff)->get(route('email-tools.saved-templates'))->assertOk()->assertSee('Saved Email Templates')->assertSee('Monthly newsletter');
         $this->actingAs($staff)->get(route('email-tools.templates'))->assertOk()->assertSee('Saved templates (1)');
+    }
+
+    public function test_a_signature_can_be_pasted_as_custom_html_and_unsafe_code_is_removed(): void
+    {
+        $pasted = '<!DOCTYPE html><html><head><title>Sig</title><style>td{color:red}</style></head><body onload="alert(1)">'
+            .'<table cellpadding="0" cellspacing="0" style="font-family:Arial;color:#222"><tr>'
+            .'<td style="padding-right:12px"><img src="https://cdn.acme.example/logo.png" width="120" alt="Acme" onerror="alert(2)"></td>'
+            .'<td><b>Asha Menon</b><br><a href="mailto:asha@acme.example" style="color:#0055aa">asha@acme.example</a> · <a href="https://acme.example" target="_blank" onclick="steal()">acme.example</a>'
+            .'<a href="javascript:alert(3)">bad link</a><img src="data:text/html;base64,PHNjcmlwdD4=">'
+            .'<span style="background:url(javascript:alert(4))">styled</span><custom-tag>kept text</custom-tag></td></tr></table>'
+            .'<script>alert(5)</script><iframe src="https://evil.example"></iframe><form action="https://evil.example"><input name="x"></form><!-- note --></body></html>';
+
+        $html = EmailBuilder::signature(['layout' => 'custom', 'custom_html' => $pasted, 'name' => 'Ignored Name']);
+        foreach (['<table cellpadding="0" cellspacing="0" style="font-family:Arial;color:#222">', '<img src="https://cdn.acme.example/logo.png" width="120" alt="Acme">', '<b>Asha Menon</b>',
+            '<a href="mailto:asha@acme.example" style="color:#0055aa">', '<a href="https://acme.example" target="_blank" rel="noopener noreferrer">', '<a>bad link</a>', '<span>styled</span>', 'kept text'] as $kept) {
+            $this->assertStringContainsString($kept, $html);
+        }
+        foreach (['script', 'alert', 'onload', 'onerror', 'onclick', 'javascript', 'iframe', 'evil.example', '<form', '<input', '<style', 'data:text', 'custom-tag', 'note', 'Ignored Name', '<html', '<body', 'Sig'] as $gone) {
+            $this->assertStringNotContainsString($gone, $html);
+        }
+        // A small picture built into the code is allowed; other kinds of built-in data are not.
+        $this->assertStringContainsString('src="data:image/png;base64,iVBORw0KGgo="', EmailBuilder::cleanHtml('<img src="data:image/png;base64,iVBORw0KGgo=">'));
+        $this->assertSame('Tom &amp; Jerry — ₹500', EmailBuilder::cleanHtml('Tom & Jerry — ₹500'));
+        $this->assertSame('', EmailBuilder::cleanHtml('<script>alert(1)</script>'));
+
+        // On the page: choose Custom, paste, and the cleaned signature is what gets shown and saved.
+        $user = User::factory()->create(['role' => User::ROLE_STAFF]);
+        $page = Livewire::actingAs($user)->test(Signature::class)
+            ->set('form.layout', 'custom')->assertSee('Paste the signature’s HTML code')->assertDontSee('Photo and logo')
+            ->call('save')->assertHasErrors(['form.custom_html'])
+            ->set('form.custom_html', '<script>alert(1)</script>')->call('save')->assertHasErrors(['form.custom_html'])
+            ->set('form.custom_html', $pasted)->assertSee('Some parts of the code were removed')
+            ->set('name', 'From my designer')->call('save')->assertHasNoErrors();
+        $saved = EmailSignature::where('user_id', $user->id)->firstOrFail();
+        $this->assertSame(['custom', 'From my designer'], [$saved->data['layout'], $saved->name]);
+        $this->assertStringContainsString('<b>Asha Menon</b>', EmailBuilder::signature($saved->data));
+        $this->assertStringNotContainsString('alert', EmailBuilder::signature($saved->data));
+
+        // Clean code gives no warning; it opens again as custom, and the list shows it.
+        $page->set('form.custom_html', '<table><tr><td><b>Asha</b></td></tr></table>')->assertDontSee('Some parts of the code were removed');
+        Livewire::actingAs($user)->test(Signature::class)->assertSet('form.layout', 'custom')->assertSee('Paste the signature’s HTML code');
+        $this->actingAs($user)->get(route('email-tools.saved-signatures'))->assertOk()->assertSee('From my designer')->assertSee('Custom');
+        // Switching back to a ready-made layout brings the usual sections back.
+        $page->set('form.layout', 'classic')->assertSee('Photo and logo')->assertDontSee('Paste the signature’s HTML code');
     }
 }

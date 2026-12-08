@@ -1,6 +1,6 @@
 <div>
     <x-page-header title="Email Signatures" subtitle="Fill in your details, pick a layout, then copy the signature into Gmail, Outlook or any mail program.">
-        <button type="button" class="btn-secondary" wire:click="startOver" wire:confirm="Refill every field from your CRM profile and company settings? Your photo is kept.">Refill from my profile</button>
+        @unless ($custom) <button type="button" class="btn-secondary" wire:click="startOver" wire:confirm="Refill every field from your CRM profile and company settings? Your photo is kept.">Refill from my profile</button> @endunless
         <button type="button" class="btn-secondary" wire:click="startNew" wire:confirm="Start a new signature? Unsaved changes to this one are lost.">New signature</button>
     </x-page-header>
 
@@ -20,7 +20,7 @@
 
             <section class="card">
                 <div class="card-header"><h2 class="card-title">Layout</h2></div>
-                <div class="grid gap-2 p-4 sm:grid-cols-2 2xl:grid-cols-4">
+                <div class="grid gap-2 p-4 sm:grid-cols-2 2xl:grid-cols-3">
                     @foreach (\App\Support\EmailBuilder::SIGNATURE_LAYOUTS as $key => $label)
                         <label class="cursor-pointer rounded-lg border border-stone-300 bg-white p-3 has-checked:border-brand-500 has-checked:bg-brand-50" wire:key="layout-{{ $key }}">
                             <span class="flex items-center gap-2 text-sm font-semibold text-stone-900"><input type="radio" name="layout" value="{{ $key }}" wire:model.live="form.layout" class="text-brand-600"> {{ str($label)->before(':') }}</span>
@@ -30,6 +30,20 @@
                 </div>
             </section>
 
+            @if ($custom)
+                <section class="card" wire:key="custom-html">
+                    <div class="card-header"><h2 class="card-title">Your HTML code</h2><span class="text-xs text-stone-500">Custom layout</span></div>
+                    <div class="space-y-3 p-4 sm:p-5">
+                        <x-field label="Paste the signature’s HTML code" name="form.custom_html" required hint="From a designer, your old signature, or a tool such as HubSpot’s signature generator. The preview on the right updates by itself.">
+                            <textarea class="input font-mono text-xs leading-relaxed" rows="14" spellcheck="false" wire:model.live.debounce.600ms="form.custom_html" maxlength="{{ \App\Support\EmailBuilder::CUSTOM_HTML_MAX }}" placeholder="<table>…</table>"></textarea>
+                        </x-field>
+                        @if ($customChanged)
+                            <p class="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="status">Some parts of the code were removed for safety or because email programs ignore them (for example scripts, style sheets, forms or unusual links). Check the preview; what you see there is what will be copied.</p>
+                        @endif
+                        <p class="text-xs text-stone-500">Pictures must be links to images that are already online. The details, photo, colour and social sections are not used in this layout.</p>
+                    </div>
+                </section>
+            @else
             <section class="card">
                 <div class="card-header"><h2 class="card-title">Your details</h2></div>
                 <div class="grid gap-4 p-4 sm:p-5 md:grid-cols-2">
@@ -125,6 +139,7 @@
                     @endforeach
                 </div>
             </section>
+            @endif
         </div>
 
         <div class="space-y-4">

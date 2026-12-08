@@ -178,6 +178,11 @@ class Signature extends Component
 
         return [
             'form.layout' => ['required', Rule::in(array_keys(EmailBuilder::SIGNATURE_LAYOUTS))],
+            'form.custom_html' => [Rule::requiredIf(($this->form['layout'] ?? '') === 'custom'), 'nullable', 'string', 'max:'.EmailBuilder::CUSTOM_HTML_MAX, function ($attribute, $value, $fail) {
+                if (($this->form['layout'] ?? '') === 'custom' && trim((string) $value) !== '' && EmailBuilder::cleanHtml($value) === '') {
+                    $fail('Nothing was left to show after the unsafe parts were removed. Paste the signature’s HTML code.');
+                }
+            }],
             'form.name' => ['required', 'string', 'max:80'],
             'form.title' => ['nullable', 'string', 'max:80'],
             'form.company' => ['nullable', 'string', 'max:80'],
@@ -205,7 +210,8 @@ class Signature extends Component
     public function save(bool $asNew = false): void
     {
         $this->validate($this->rules() + ['name' => ['required', 'string', 'max:120']],
-            ['form.*.regex' => 'This is not in the expected format.', 'name.required' => 'Give the signature a name to save it.'],
+            ['form.*.regex' => 'This is not in the expected format.', 'name.required' => 'Give the signature a name to save it.',
+                'form.custom_html.required' => 'Paste your signature’s HTML code.', 'form.custom_html.max' => 'This code is too long. Pictures should be links to images online, not built into the code.'],
             collect($this->form)->keys()->mapWithKeys(fn ($k) => ["form.{$k}" => str_replace('_', ' ', $k)])->all() + ['name' => 'signature name']);
 
         $existing = ! $asNew && $this->loadedId ? $this->mine($this->loadedId) : null;
@@ -221,14 +227,24 @@ class Signature extends Component
         $this->dispatch('toast', message: 'Signature “'.$signature->name.'” saved.');
     }
 
+    /** Code with spacing, quotes and letter case evened out, to tell a real change from a re-formatting. */
+    protected static function squash(string $html): string
+    {
+        return strtolower(preg_replace('~[\s"\'/;]+|&[a-z0-9#]+;~i', '', $html));
+    }
+
     public function render()
     {
         $html = EmailBuilder::signature($this->form);
         $own = parse_url(config('app.url'), PHP_URL_HOST) ?: request()->getHost();
-        $images = array_filter([$this->form['photo_url'] ?? '', $this->form['logo_url'] ?? '']);
+        $custom = ($this->form['layout'] ?? '') === 'custom';
+        $images = $custom ? [] : array_filter([$this->form['photo_url'] ?? '', $this->form['logo_url'] ?? '']);
 
         return view('livewire.email-tools.signature', [
             'html' => $html,
+            'custom' => $custom,
+            // True when something in the pasted code was taken out, so the person is told.
+            'customChanged' => $custom && trim((string) $this->form['custom_html']) !== '' && self::squash($html) !== self::squash((string) $this->form['custom_html']),
             'savedCount' => EmailSignature::when(! auth()->user()->isSuperAdmin(), fn ($q) => $q->where('user_id', auth()->id()))->count(),
             // Images served from this computer cannot be seen by the people who receive the email.
             'localImages' => in_array(request()->getHost(), ['localhost', '127.0.0.1', '::1'], true) && collect($images)->contains(fn ($u) => str_contains($u, '//'.request()->getHost()) || str_contains($u, '//'.$own)),
