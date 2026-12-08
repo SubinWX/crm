@@ -36,6 +36,9 @@ class Form extends Component
     /** Names of the templates combined into this quote, for reference. */
     public array $templateNames = [];
 
+    /** Number of the quote this new one was cloned from, shown as a note above the form. */
+    public string $copiedFrom = '';
+
     public function boot(): void
     {
         Gate::authorize('sales.manage');
@@ -81,6 +84,30 @@ class Form extends Component
             'discount_percent' => '0', 'tax_rate' => (string) setting('invoice_default_tax_rate', 0),
             'recipient_name' => '', 'recipient_email' => '', 'recipient_company' => '', 'recipient_address' => '', 'notes' => '',
         ];
+
+        // "Clone" on a quote opens this form filled in from it: same recipient and content, a new number and today's dates.
+        if ($source = Quote::with(['sections', 'items'])->find(request()->query('copy'))) {
+            $this->copiedFrom = $source->number;
+            $this->party = $source->client_id ? 'client' : 'lead';
+            $this->client_id = (string) ($source->client_id ?? '');
+            $this->lead_id = (string) ($source->lead_id ?? '');
+            $this->contact_id = (string) ($source->contact_id ?? '');
+            $this->form = array_merge($this->form, [
+                'title' => $source->title, 'currency' => $source->currency,
+                'discount_percent' => (string) (float) $source->discount_percent, 'tax_rate' => (string) (float) $source->tax_rate,
+                'recipient_name' => (string) $source->recipient_name, 'recipient_email' => (string) $source->recipient_email,
+                'recipient_company' => (string) $source->recipient_company, 'recipient_address' => (string) $source->recipient_address,
+                'notes' => (string) $source->notes,
+            ]);
+            $this->templateNames = array_values(array_filter(array_map('trim', explode(',', (string) $source->template_names))));
+            $this->sections = $source->sections->map(fn ($s) => ['id' => null, 'title' => $s->title, 'body' => (string) $s->body, 'is_hidden' => $s->is_hidden])->all();
+            $this->items = $source->items->map(fn ($i) => [
+                'id' => null, 'name' => $i->name, 'description' => (string) $i->description, 'quantity' => (string) (float) $i->quantity,
+                'unit_price' => (string) (float) $i->unit_price, 'billing_frequency' => $i->billing_frequency,
+            ])->all();
+
+            return;
+        }
 
         if ($lead = Lead::find(request()->query('lead'))) {
             $this->party = 'lead';

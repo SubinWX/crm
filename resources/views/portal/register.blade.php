@@ -1,9 +1,9 @@
-<x-layouts.portal title="Create account">
-    <div class="card mx-auto max-w-md p-6 shadow-sm">
-        <h1 class="text-xl font-semibold text-stone-900">Create your portal account</h1>
-        <p class="mt-1 mb-5 text-sm text-stone-500">You will use it to submit tickets and follow our replies.</p>
+<x-layouts.portal title="Create account" centered>
+    <div class="card mx-auto w-full max-w-md p-7 sm:p-9 shadow-sm">
+        <h1 class="text-2xl font-semibold tracking-tight text-stone-900">Create your portal account</h1>
+        <p class="mt-1.5 mb-7 text-sm text-stone-500">You will use it to submit tickets and follow our replies.</p>
         @include('portal._google')
-        <form method="POST" action="{{ route('portal.register') }}" class="space-y-4">
+        <form method="POST" action="{{ route('portal.register') }}" class="space-y-5">
             @csrf
             {{-- Honeypot for bots: hidden from people and assistive technology --}}
             <div class="hidden" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
@@ -39,8 +39,8 @@
                 <label class="label" for="password_confirmation">Confirm password <span class="text-red-600">*</span></label>
                 <input class="input" id="password_confirmation" type="password" name="password_confirmation" required autocomplete="new-password">
             </div>
-            <button class="btn-primary w-full" type="submit">Create account</button>
+            <button class="btn-primary w-full py-2.5" type="submit">Create account</button>
         </form>
-        <p class="mt-5 text-sm text-stone-600">Already registered? <a class="link" href="{{ route('portal.login') }}">Sign in</a></p>
+        <p class="mt-7 border-t border-stone-100 pt-5 text-center text-sm text-stone-600">Already registered? <a class="link" href="{{ route('portal.login') }}">Sign in</a></p>
     </div>
 </x-layouts.portal>

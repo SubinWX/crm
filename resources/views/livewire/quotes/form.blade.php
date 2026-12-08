@@ -1,8 +1,12 @@
 <div>
     <div class="mb-1 text-sm"><a href="{{ $quote ? route('quotes.show', $quote) : route('quotes.index') }}" class="link">← {{ $quote ? $quote->number : 'Quotes & Proposals' }}</a></div>
-    <x-page-header :title="$quote ? 'Edit '.$quote->number.($quote->revision > 1 ? ' · revision '.$quote->revision : '') : 'New Quote'" subtitle="Saved as a draft. Everything you choose here is stored with the quote.">
+    <x-page-header :title="$quote ? 'Edit '.$quote->number.($quote->revision > 1 ? ' · revision '.$quote->revision : '') : ($copiedFrom !== '' ? 'New Quote (copy of '.$copiedFrom.')' : 'New Quote')" subtitle="Saved as a draft. Everything you choose here is stored with the quote.">
         <a href="{{ $quote ? route('quotes.show', $quote) : route('quotes.index') }}" class="btn-secondary">Cancel</a>
     </x-page-header>
+
+    @if ($copiedFrom !== '')
+        <p class="mb-4 rounded-md border border-brand-200 bg-brand-50 px-4 py-2.5 text-sm text-brand-800" role="status">This is a copy of <strong>{{ $copiedFrom }}</strong> with a new number and today's dates. Change what you need, then save. The original quote is not changed.</p>
+    @endif
 
     <form wire:submit="save" class="space-y-5">
         <section class="card">

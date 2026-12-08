@@ -10,6 +10,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
@@ -66,6 +67,9 @@ class Manage extends Component
     public ?int $viewingId = null;
 
     public array $review = [];
+
+    /** True while the vacancy form holds a copy of another vacancy. */
+    public bool $copyingVacancy = false;
 
     public function boot(): void
     {
@@ -153,6 +157,7 @@ class Manage extends Component
             'status' => 'open', 'closes_on' => '',
         ];
         $this->editingVacancyId = null;
+        $this->copyingVacancy = false;
         $this->newDepartment = '';
     }
 
@@ -174,6 +179,17 @@ class Manage extends Component
             $this->form[$key] = $value instanceof \DateTimeInterface ? $value->format('Y-m-d') : (string) ($value ?? '');
         }
         $this->showVacancyForm = true;
+    }
+
+    /** Opens the Add vacancy form filled in from an existing vacancy, as a draft; nothing is added until it is saved. */
+    public function copyVacancy(int $id): void
+    {
+        $this->editVacancy($id);
+        $this->editingVacancyId = null;
+        $this->copyingVacancy = true;
+        $this->form['title'] = Str::limit($this->form['title'], 140, '').' (copy)';
+        $this->form['status'] = 'draft';
+        $this->form['closes_on'] = '';
     }
 
     public function saveVacancy(): void

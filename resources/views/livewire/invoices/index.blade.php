@@ -48,6 +48,7 @@
                             <td class="num">{{ money($invoice->total, $invoice->currency) }}</td>
                             <td class="num font-semibold">{{ in_array($invoice->status, ['draft', 'void']) ? '—' : money($invoice->balance, $invoice->currency) }}</td>
                             <td class="text-right whitespace-nowrap">
+                                <a href="{{ route('invoices.create', ['copy' => $invoice->id]) }}" class="btn-ghost btn-sm" title="Start a new invoice with the same client and lines">Clone</a>
                                 <a href="{{ route('invoices.pdf', $invoice) }}" class="btn-ghost btn-sm" title="Download generated PDF"><x-icon name="download" /> PDF</a>
                                 @if ($invoice->uploaded_pdf_path) <a href="{{ route('invoices.uploaded', $invoice) }}" class="btn-ghost btn-sm" title="Download the copy sent outside the CRM">Sent copy</a> @endif
                             </td>

@@ -26,7 +26,13 @@
     {{-- A page may put a full-width banner here; the rest of the page sits in the narrower column below it. --}}
     {{ $banner ?? '' }}
 
-    <main @class(['mx-auto w-full max-w-5xl flex-1 px-4 pb-12 sm:px-6', 'pt-8' => ! isset($banner), 'relative z-10 -mt-14 sm:-mt-16' => isset($banner)])>
+    {{-- "centered" pages (sign in, create account, reset password) hold one card in the middle of the screen. --}}
+    <main @class([
+        'mx-auto w-full max-w-5xl flex-1 px-4 sm:px-6',
+        'pt-8 pb-16' => ! isset($banner) && ! ($centered ?? false),
+        'flex flex-col justify-center py-14 sm:py-20' => ! isset($banner) && ($centered ?? false),
+        'relative z-10 -mt-14 pb-16 sm:-mt-16 sm:pb-24' => isset($banner),
+    ])>
         @if (session('status'))
             <div @class(['mb-5 rounded-md border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800', 'shadow-sm' => isset($banner)]) role="status">{{ session('status') }}</div>
         @endif

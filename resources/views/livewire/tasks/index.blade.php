@@ -83,6 +83,7 @@
                             <td class="text-right whitespace-nowrap">
                                 @if ($canManage)
                                     <button type="button" class="btn-ghost btn-sm" wire:click="edit({{ $task->id }})">Edit</button>
+                                    <button type="button" class="btn-ghost btn-sm" wire:click="copy({{ $task->id }})" title="Start a new task with these details">Clone</button>
                                     <button type="button" class="btn-ghost btn-sm text-red-700" wire:click="delete({{ $task->id }})" wire:confirm="Delete this task?">Delete</button>
                                 @endif
                             </td>
@@ -97,7 +98,7 @@
     </div>
 
     @if ($showForm)
-        <x-modal :title="$editingId ? 'Edit task' : 'New task or follow-up'" size="max-w-xl">
+        <x-modal :title="$editingId ? 'Edit task' : ($copying ? 'Clone task: change what you need, then save' : 'New task or follow-up')" size="max-w-xl">
             <form wire:submit="save" class="grid gap-4 md:grid-cols-2">
                 @unless ($embedded)
                     @if ($canSales)

@@ -136,6 +136,7 @@
                                         <button type="button" class="btn-ghost btn-sm" wire:click="setVacancyStatus({{ $v->id }}, 'open')">{{ $v->status === 'draft' ? 'Publish' : 'Reopen' }}</button>
                                     @endif
                                     <button type="button" class="btn-ghost btn-sm" wire:click="editVacancy({{ $v->id }})">Edit</button>
+                                    <button type="button" class="btn-ghost btn-sm" wire:click="copyVacancy({{ $v->id }})" title="Start a new vacancy with these details">Clone</button>
                                     <button type="button" class="btn-ghost btn-sm text-red-700" wire:click="deleteVacancy({{ $v->id }})"
                                             wire:confirm="Delete the vacancy “{{ $v->title }}”?{{ $v->applications_count ? ' Its '.$v->applications_count.' application(s) will be kept.' : '' }}">Delete</button>
                                 </td>
@@ -150,7 +151,7 @@
     @endif
 
     @if ($showVacancyForm)
-        <x-modal :title="$editingVacancyId ? 'Edit vacancy' : 'Add vacancy'" size="max-w-3xl">
+        <x-modal :title="$editingVacancyId ? 'Edit vacancy' : ($copyingVacancy ? 'Clone vacancy: change what you need, then save' : 'Add vacancy')" size="max-w-3xl">
             <form wire:submit="saveVacancy" class="grid gap-4 md:grid-cols-2">
                 <x-field label="Job title" name="form.title" required class="md:col-span-2"><input class="input" type="text" wire:model="form.title" maxlength="150" placeholder="e.g. Laravel Developer"></x-field>
                 <x-field label="Department" name="form.department">

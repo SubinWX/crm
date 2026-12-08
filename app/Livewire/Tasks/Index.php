@@ -57,6 +57,9 @@ class Index extends Component
     /** User ids of the people on the task being added or edited. */
     public array $assignees = [];
 
+    /** True while the form holds a copy of another task. */
+    public bool $copying = false;
+
     public function mount(?int $clientId = null, ?int $leadId = null, ?int $projectId = null): void
     {
         $this->leadId = $leadId;
@@ -106,6 +109,7 @@ class Index extends Component
         ];
         $this->assignees = [(string) auth()->id()];
         $this->editingId = null;
+        $this->copying = false;
     }
 
     public function create(): void
@@ -121,6 +125,7 @@ class Index extends Component
         abort_unless($this->canManage(), 403);
         $task = $this->findTask($id);
         $this->resetValidation();
+        $this->copying = false;
         $this->editingId = $task->id;
         $this->form = [
             'for' => $task->client_id ? 'client' : 'lead',
@@ -130,6 +135,15 @@ class Index extends Component
         ];
         $this->assignees = $task->assignees()->pluck('users.id')->map(fn ($id) => (string) $id)->all();
         $this->showForm = true;
+    }
+
+    /** Opens the New task form filled in from an existing task; nothing is added until it is saved. */
+    public function copy(int $id): void
+    {
+        $this->edit($id);
+        $this->editingId = null;
+        $this->copying = true;
+        $this->form['status'] = 'todo';
     }
 
     public function save(): void

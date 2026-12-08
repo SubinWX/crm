@@ -27,6 +27,9 @@ class Form extends Component
     /** @var array<int, array{description:string, quantity:string, unit_price:string}> */
     public array $items = [];
 
+    /** Number of the invoice this new one was cloned from, shown as a note above the form. */
+    public string $copiedFrom = '';
+
     public function boot(): void
     {
         Gate::authorize('finance');
@@ -72,6 +75,22 @@ class Form extends Component
             ] + $this->extras();
             $this->form['place_of_supply'] = $this->defaultPlaceOfSupply();
             $this->form['recipient_email'] = $this->defaultEmail();
+
+            // "Clone" on an invoice opens this form filled in from it: same client and lines, a new number and today's dates.
+            if ($source = Invoice::with('items')->find(request()->query('copy'))) {
+                $this->copiedFrom = $source->number;
+                $this->form = array_merge($this->form, [
+                    'client_id' => (string) $source->client_id, 'contact_id' => (string) ($source->contact_id ?? ''),
+                    'currency' => $source->currency, 'tax_rate' => (string) (float) $source->tax_rate,
+                    'discount' => (string) (float) $source->discount, 'notes' => (string) $source->notes,
+                    'place_of_supply' => (string) ($source->place_of_supply ?? ''),
+                    'recipient_email' => (string) ($source->recipient_email ?? ''),
+                    'bank_account_id' => (string) (BankAccount::whereKey($source->bank_account_id)->value('id') ?? $this->form['bank_account_id']),
+                ]);
+                $this->items = $source->items->map(fn ($i) => [
+                    'description' => $i->description, 'hsn_sac' => (string) $i->hsn_sac, 'quantity' => (string) (float) $i->quantity, 'unit_price' => (string) (float) $i->unit_price,
+                ])->all();
+            }
         }
 
         if ($this->items === []) {
