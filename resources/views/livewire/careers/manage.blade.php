@@ -136,7 +136,7 @@
                                         <button type="button" class="btn-ghost btn-sm" wire:click="setVacancyStatus({{ $v->id }}, 'open')">{{ $v->status === 'draft' ? 'Publish' : 'Reopen' }}</button>
                                     @endif
                                     <button type="button" class="btn-ghost btn-sm" wire:click="editVacancy({{ $v->id }})">Edit</button>
-                                    <button type="button" class="btn-ghost btn-sm" wire:click="copyVacancy({{ $v->id }})" title="Start a new vacancy with these details">Clone</button>
+                                    <button type="button" class="btn-ghost btn-sm" wire:click="copyVacancy({{ $v->id }})" title="Start a new vacancy with these details" aria-label="Clone"><x-clone-icon class="size-4" /></button>
                                     <button type="button" class="btn-ghost btn-sm text-red-700" wire:click="deleteVacancy({{ $v->id }})"
                                             wire:confirm="Delete the vacancy “{{ $v->title }}”?{{ $v->applications_count ? ' Its '.$v->applications_count.' application(s) will be kept.' : '' }}">Delete</button>
                                 </td>

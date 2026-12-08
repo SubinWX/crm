@@ -83,7 +83,7 @@
                             <td class="text-right whitespace-nowrap">
                                 @if ($canManage)
                                     <button type="button" class="btn-ghost btn-sm" wire:click="edit({{ $task->id }})">Edit</button>
-                                    <button type="button" class="btn-ghost btn-sm" wire:click="copy({{ $task->id }})" title="Start a new task with these details">Clone</button>
+                                    <button type="button" class="btn-ghost btn-sm" wire:click="copy({{ $task->id }})" title="Start a new task with these details" aria-label="Clone"><x-clone-icon class="size-4" /></button>
                                     <button type="button" class="btn-ghost btn-sm text-red-700" wire:click="delete({{ $task->id }})" wire:confirm="Delete this task?">Delete</button>
                                 @endif
                             </td>

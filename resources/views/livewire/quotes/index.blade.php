@@ -42,7 +42,7 @@
                             <td class="num text-xs">
                                 @forelse (collect($totals)->except('one_time') as $frequency => $t) <div>{{ money($t['total'], $quote->currency) }}{{ \App\Models\Quote::FREQUENCY_SUFFIX[$frequency] }}</div> @empty — @endforelse
                             </td>
-                            <td class="text-right whitespace-nowrap"><a href="{{ route('quotes.create', ['copy' => $quote->id]) }}" class="btn-ghost btn-sm" title="Start a new quote with the same content">Clone</a> <a href="{{ route('quotes.pdf', $quote) }}" class="btn-ghost btn-sm"><x-icon name="download" /> PDF</a></td>
+                            <td class="text-right whitespace-nowrap"><a href="{{ route('quotes.create', ['copy' => $quote->id]) }}" class="btn-ghost btn-sm" title="Start a new quote with the same content" aria-label="Clone"><x-clone-icon class="size-4" /></a> <a href="{{ route('quotes.pdf', $quote) }}" class="btn-ghost btn-sm"><x-icon name="download" /> PDF</a></td>
                         </tr>
                     @empty
                         <x-empty :colspan="$embedded ? 9 : 10">No quotes {{ $embedded ? 'here yet' : 'match these filters' }}.</x-empty>

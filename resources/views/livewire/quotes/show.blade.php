@@ -2,7 +2,7 @@
     <div class="mb-1 text-sm"><a href="{{ route('quotes.index') }}" class="link">← Quotes &amp; Proposals</a></div>
     <x-page-header :title="$quote->title" :subtitle="$quote->number.' · revision '.$quote->revision.' · for '.$quote->partyName()">
         <x-status :value="['draft' => 'void', 'sent' => 'sent', 'accepted' => 'paid', 'declined' => 'void', 'expired' => 'overdue'][$quote->display_status]" :label="\App\Models\Quote::STATUSES[$quote->display_status]" />
-        <a href="{{ route('quotes.create', ['copy' => $quote->id]) }}" class="btn-secondary" title="Start a new quote with the same content">Clone</a>
+        <a href="{{ route('quotes.create', ['copy' => $quote->id]) }}" class="btn-secondary" title="Start a new quote with the same content" aria-label="Clone"><x-clone-icon class="size-4" /></a>
         <a href="{{ route('quotes.pdf', ['quote' => $quote, 'inline' => 1]) }}" target="_blank" rel="noopener" class="btn-secondary">Preview PDF</a>
         <a href="{{ route('quotes.pdf', $quote) }}" class="btn-secondary"><x-icon name="download" /> Download PDF</a>
         @if ($quote->status === 'draft')

@@ -3,7 +3,7 @@
     <x-page-header :title="'Invoice '.$invoice->number">
         <x-status :value="$invoice->display_status" :label="$invoice->display_status_label" />
         @if ($invoice->status === 'draft') <a href="{{ route('invoices.edit', $invoice) }}" class="btn-secondary">Edit draft</a> @endif
-        <a href="{{ route('invoices.create', ['copy' => $invoice->id]) }}" class="btn-secondary" title="Start a new invoice with the same client and lines">Clone</a>
+        <a href="{{ route('invoices.create', ['copy' => $invoice->id]) }}" class="btn-secondary" title="Start a new invoice with the same client and lines" aria-label="Clone"><x-clone-icon class="size-4" /></a>
         <a href="{{ route('invoices.pdf', ['invoice' => $invoice, 'inline' => 1]) }}" target="_blank" rel="noopener" class="btn-secondary">Preview PDF</a>
         <a href="{{ route('invoices.pdf', $invoice) }}" class="btn-secondary"><x-icon name="download" /> Download PDF</a>
         @if (in_array($invoice->status, \App\Models\Invoice::OPEN_STATUSES))
