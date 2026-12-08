@@ -32,6 +32,22 @@ class BrandingController extends Controller
         return $this->serve(setting("{$page}_banner_path"));
     }
 
+    /** The photo behind the call-to-action band of one public page. */
+    public function siteCtaImage(string $page)
+    {
+        abort_unless(isset(PublicPage::PAGES[$page]), 404);
+
+        return $this->serve(setting("{$page}_cta_path"));
+    }
+
+    /** One client logo from the moving strip on the careers pages. Only files in the logo folder are reachable. */
+    public function clientLogo(string $file)
+    {
+        abort_unless(preg_match(PublicPage::LOGO_FILE, $file) === 1, 404);
+
+        return $this->serve(PublicPage::LOGO_FOLDER.'/'.$file);
+    }
+
     /** A headshot used in an email signature. */
     public function emailAsset(string $file)
     {

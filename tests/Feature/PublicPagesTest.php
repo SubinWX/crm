@@ -156,4 +156,72 @@ class PublicPagesTest extends TestCase
         $this->assertSame('Old heading', PublicPage::for('careers')->get('banner_heading')); // page-specific settings stay with the page
         $this->assertSame(0, DB::table('settings')->whereIn('key', ['careers_button_label', 'careers_logo_path', 'careers_nav_label'])->count());
     }
+
+    public function test_the_careers_job_page_can_show_a_moving_strip_of_client_logos_and_a_photo_behind_the_footer_banner(): void
+    {
+        $design = PublicPage::for('careers');
+        $this->assertSame([], $design->logos());
+        $this->get('/careers/laravel-developer')->assertOk()->assertDontSee('logo-marquee', false);
+
+        $settings = Livewire::actingAs($this->admin)->test(PageSettings::class, ['page' => 'careers'])->assertSee('Client logos (moving strip)');
+
+        // Only images are accepted, and an SVG carrying a script is refused.
+        $settings->set('newLogos', [UploadedFile::fake()->create('notes.pdf', 50, 'application/pdf')])->assertHasErrors('newLogos.0');
+        $settings->set('newLogos', [UploadedFile::fake()->createWithContent('bad.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')])->assertHasErrors('newLogos.0');
+        $this->assertSame([], $design->logos());
+
+        $settings->set('newLogos', [
+            UploadedFile::fake()->image('acme-corp.png', 300, 120),
+            UploadedFile::fake()->createWithContent('globex.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>'),
+        ])->assertHasNoErrors();
+        Setting::flush();
+        [$acme, $globex] = $design->logos();
+        $this->assertSame('Acme Corp', $acme['name']);
+        $this->assertStringEndsWith('.svg', $globex['file']);
+        Storage::disk('local')->assertExists(PublicPage::LOGO_FOLDER.'/'.$acme['file']);
+
+        // Names can be corrected, the order changed, and a photo put behind the footer banner.
+        $settings->set('logoNames.'.str_replace('.', '_', $globex['file']), 'Globex <Ltd>')->call('moveLogo', $globex['file'], -1)
+            ->set('form.logos_heading', 'Brands that trust us')->set('form.logos_speed', 'fast')->set('form.logos_colour', 'grey')
+            ->set('form.cta_enabled', '1')->set('form.cta_heading', 'See what we do')->set('form.cta_button_label', 'Visit our website')->set('form.cta_button_url', 'https://acme.example')
+            ->set('form.cta_overlay', '40')->set('form.cta_spacing', '140')->set('ctaImage', UploadedFile::fake()->image('office.jpg', 1600, 500))->call('save')->assertHasNoErrors();
+        Setting::flush();
+        $this->assertSame([$globex['file'], $acme['file']], array_column($design->logos(), 'file'));
+        Storage::disk('local')->assertExists(setting('careers_cta_path'));
+
+        auth()->logout();
+        // Shown on the job page (and the general application page), not on the list of jobs, until "every page" is chosen.
+        $this->get('/careers/laravel-developer')->assertOk()->assertSee('logo-marquee-track', false)->assertSee('Brands that trust us')
+            ->assertSee('/site/client-logo/'.$globex['file'], false)->assertSee('alt="Globex &lt;Ltd&gt;"', false)->assertSee('grayscale', false)
+            ->assertSee('/site/cta-image/careers', false)->assertSee('rgb(12 18 16 / 0.4)', false)->assertSee('14vw, 140px)', false)->assertSee('href="https://acme.example"', false)->assertSee('Visit our website');
+        $this->get('/careers/general-application')->assertOk()->assertSee('logo-marquee-track', false);
+        $this->get('/careers')->assertOk()->assertDontSee('logo-marquee-track', false)->assertSee('/site/cta-image/careers', false);
+        $this->get('/support')->assertOk()->assertDontSee('logo-marquee-track', false)->assertDontSee('/site/cta-image', false);
+
+        // The image addresses serve only these files.
+        $this->get('/site/client-logo/'.$acme['file'])->assertOk();
+        $this->get('/site/client-logo/'.$globex['file'])->assertOk()->assertHeader('Content-Type', 'image/svg+xml');
+        $this->get('/site/client-logo/'.str_repeat('a', 40).'.png')->assertNotFound();
+        $this->get('/site/client-logo/..%2F..%2F.env')->assertNotFound();
+        $this->get('/site/cta-image/careers')->assertOk();
+        $this->get('/site/cta-image/support')->assertNotFound();
+
+        $settings = Livewire::actingAs($this->admin)->test(PageSettings::class, ['page' => 'careers']);
+        $settings->set('form.logos_show', 'all')->call('save')->assertHasNoErrors();
+        auth()->logout();
+        $this->get('/careers')->assertSee('logo-marquee-track', false);
+
+        // Removing a logo deletes its file; a made-up file name does nothing; removing the photo brings the plain band back.
+        Livewire::actingAs($this->admin)->test(PageSettings::class, ['page' => 'careers'])
+            ->call('removeLogo', '../../.env')->call('removeLogo', $acme['file'])->call('removeCtaImage')->set('form.logos_show', 'off')->call('save')->assertHasNoErrors();
+        Setting::flush();
+        Storage::disk('local')->assertMissing(PublicPage::LOGO_FOLDER.'/'.$acme['file']);
+        $this->assertSame([$globex['file']], array_column($design->logos(), 'file'));
+        auth()->logout();
+        $this->get('/careers/laravel-developer')->assertOk()->assertDontSee('logo-marquee-track', false)->assertDontSee('/site/cta-image', false)->assertSee('See what we do');
+
+        // Staff without careers access cannot add logos.
+        $staff = User::factory()->create();
+        Livewire::actingAs($staff)->test(PageSettings::class, ['page' => 'careers'])->assertForbidden();
+    }
 }

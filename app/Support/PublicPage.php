@@ -26,7 +26,22 @@ class PublicPage
     public const CTA_STYLES = ['brand' => 'Brand colour', 'dark' => 'Dark', 'light' => 'Light'];
 
     /** Optional lines: clearing one hides it instead of bringing the default wording back. */
-    public const HIDEABLE = ['tagline', 'banner_text', 'cta_text'];
+    public const HIDEABLE = ['tagline', 'banner_text', 'cta_text', 'logos_heading'];
+
+    /** Where the moving strip of client logos is shown (careers pages). */
+    public const LOGO_PLACES = ['job' => 'On each job page', 'all' => 'On every careers page', 'off' => 'Hidden'];
+
+    /** Seconds each logo takes to cross, per speed. */
+    public const LOGO_SPEEDS = ['slow' => 'Slow', 'normal' => 'Normal', 'fast' => 'Fast'];
+
+    public const LOGO_COLOURS = ['original' => 'Original colours', 'grey' => 'Grey (calmer look)'];
+
+    public const MAX_LOGOS = 30;
+
+    public const LOGO_FOLDER = 'public-pages/logos';
+
+    /** A stored logo's file name: random letters and an image extension, nothing else. */
+    public const LOGO_FILE = '/^[A-Za-z0-9]{40}\.(png|jpg|jpeg|webp|svg)$/';
 
     public const HIDDEN = '__none';
 
@@ -50,6 +65,8 @@ class PublicPage
     protected const COMMON = [
         'banner_overlay' => '55', 'banner_align' => 'left', 'banner_height' => 'md',
         'cta_enabled' => '0', 'cta_button_label' => 'Contact us', 'cta_button_url' => '', 'cta_style' => 'brand', 'cta_new_tab' => '1',
+        'cta_overlay' => '55', 'cta_spacing' => '60',
+        'logos_heading' => 'Clients we work with', 'logos_show' => 'job', 'logos_speed' => 'normal', 'logos_colour' => 'original',
     ];
 
     public function __construct(public readonly string $page)
@@ -123,6 +140,64 @@ class PublicPage
         return $path ? route('site.banner', ['page' => $this->page, 'v' => substr(md5($path), 0, 8)]) : null;
     }
 
+    /** The photo behind the call-to-action band, when one was uploaded. */
+    public function ctaImagePath(): ?string
+    {
+        $path = Setting::get($this->page.'_cta_path');
+
+        return $path && Storage::disk('local')->exists($path) ? $path : null;
+    }
+
+    public function ctaImageUrl(): ?string
+    {
+        $path = $this->ctaImagePath();
+
+        return $path ? route('site.cta-image', ['page' => $this->page, 'v' => substr(md5($path), 0, 8)]) : null;
+    }
+
+    /**
+     * The client logos, in the order they are shown.
+     *
+     * @return array<int, array{file:string, name:string, url:string}>
+     */
+    public function logos(): array
+    {
+        $rows = json_decode((string) Setting::get($this->page.'_logos'), true);
+
+        return collect(is_array($rows) ? $rows : [])
+            ->filter(fn ($row) => is_array($row) && is_string($row['file'] ?? null) && preg_match(self::LOGO_FILE, $row['file']))
+            ->map(fn ($row) => ['file' => $row['file'], 'name' => trim((string) ($row['name'] ?? '')), 'url' => route('site.client-logo', ['file' => $row['file']])])
+            ->values()->all();
+    }
+
+    /** @param array<int, array{file:string, name?:string}> $logos */
+    public function putLogos(array $logos): void
+    {
+        Setting::put($this->page.'_logos', json_encode(array_map(fn ($logo) => ['file' => $logo['file'], 'name' => $logo['name'] ?? ''], array_values($logos))));
+    }
+
+    /** The moving logo strip for the page being viewed, or null when it is hidden or there are no logos. */
+    public function logoStrip(bool $jobPage): ?array
+    {
+        $show = $this->get('logos_show');
+        $logos = $this->logos();
+        if ($logos === [] || ! ($show === 'all' || ($show === 'job' && $jobPage))) {
+            return null;
+        }
+
+        return [
+            'heading' => $this->get('logos_heading'), 'logos' => $logos,
+            'grey' => $this->get('logos_colour') === 'grey',
+            'seconds_each' => ['slow' => 6, 'normal' => 3.5, 'fast' => 2][$this->get('logos_speed')] ?? 3.5,
+        ];
+    }
+
+    /** Space above and below the call-to-action text, in pixels, kept within the range the slider offers. */
+    public static function spacing(mixed $value): int
+    {
+        return max(20, min(240, (int) $value));
+    }
+
     /** The call-to-action band above the footer, or null when it is off or has no button link. */
     public function cta(): ?array
     {
@@ -135,6 +210,9 @@ class PublicPage
             'label' => $this->get('cta_button_label'), 'url' => $this->get('cta_button_url'),
             'style' => array_key_exists($this->get('cta_style'), self::CTA_STYLES) ? $this->get('cta_style') : 'brand',
             'new_tab' => $this->get('cta_new_tab') === '1',
+            'image' => $this->ctaImageUrl(),
+            'overlay' => max(0, min(90, (int) $this->get('cta_overlay'))) / 100,
+            'spacing' => self::spacing($this->get('cta_spacing')),
         ];
     }
 }

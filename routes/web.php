@@ -222,6 +222,8 @@ Route::get('/e/{file}', [BrandingController::class, 'emailAsset'])->where('file'
 // Logo and banner images of the public pages (public: they are part of the page). Set in Public Pages and each Page Settings.
 Route::get('/site/logo', [BrandingController::class, 'siteLogo'])->name('site.logo');
 Route::get('/site/banner/{page}', [BrandingController::class, 'siteBanner'])->name('site.banner');
+Route::get('/site/cta-image/{page}', [BrandingController::class, 'siteCtaImage'])->name('site.cta-image');
+Route::get('/site/client-logo/{file}', [BrandingController::class, 'clientLogo'])->name('site.client-logo');
 Route::get('/careers/general-application', Livewire\Careers\Apply::class)->name('careers.general');
 Route::get('/careers/{slug}', Livewire\Careers\Apply::class)->name('careers.show');
 

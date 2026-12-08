@@ -19,6 +19,7 @@
         {{ $slot }}
     </main>
 
+    <x-public.logos page="careers" :job-page="request()->routeIs('careers.show', 'careers.general')" />
     <x-public.cta page="careers" />
     <x-public.footer />
     @livewireScripts
