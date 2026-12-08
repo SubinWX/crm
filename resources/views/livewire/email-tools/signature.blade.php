@@ -1,5 +1,6 @@
 <div>
     <x-page-header title="Email Signatures" subtitle="Fill in your details, pick a layout, then copy the signature into Gmail, Outlook or any mail program.">
+        <a href="{{ route('email-tools.saved-signatures') }}" class="btn-secondary">← Back to Signatures</a>
         @unless ($custom) <button type="button" class="btn-secondary" wire:click="startOver" wire:confirm="Refill every field from your CRM profile and company settings? Your photo is kept.">Refill from my profile</button> @endunless
         <button type="button" class="btn-secondary" wire:click="startNew" wire:confirm="Start a new signature? Unsaved changes to this one are lost.">New signature</button>
     </x-page-header>
