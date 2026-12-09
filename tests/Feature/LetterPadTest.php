@@ -65,19 +65,25 @@ class LetterPadTest extends TestCase
         // The blank letter pad downloads as a PDF named after the design.
         $page->call('download')->assertFileDownloaded('letter-pad-minimal.pdf');
 
-        $page->set('letter.body', str_repeat('x', 12001))->call('preview')->assertHasErrors('letter.body');
-        $page->call('fillToday')->set('letter.recipient', "Mr Anil Kumar\nKerala Traders")->set('letter.subject', 'Website renewal')
-            ->set('letter.body', "Dear Anil,\n\nThank you <b>very</b> much.")->set('letter.closing', "Yours sincerely,\nRavi")
+        $page->set('letter.body', str_repeat('x', 40001))->call('preview')->assertHasErrors('letter.body');
+        $page->call('fillToday')->set('letter.recipient', "Mr Anil Kumar\nKerala Traders")->set('letter.subject', 'Subject: Website renewal / 2027?')
+            ->set('letter.body', '<div>Dear Anil,<br><br>Thank you <strong>very</strong> much.<script>alert(1)</script></div><ul><li>Hosting</li></ul>')->set('letter.closing', "Yours sincerely,\nRavi")
             ->call('preview')->assertHasNoErrors()->assertSee('letter=1', false);
-        $this->assertSame('Website renewal', session(LetterPad::SESSION_KEY)['subject']);
+        $this->assertSame('Subject: Website renewal / 2027?', session(LetterPad::SESSION_KEY)['subject']);
 
         $response = $this->get(route('letter-pad.pdf', ['design' => 'minimal', 'letter' => 1]))->assertOk();
         $this->assertStringStartsWith('%PDF', $response->getContent());
-        $page->call('download', true)->assertFileDownloaded('letter-pad-minimal-letter.pdf');
+        // The downloaded letter is named after its subject; without one, after the design.
+        $page->call('download', true)->assertFileDownloaded('Website renewal 2027.pdf');
+        $this->assertSame('letter-pad-minimal-letter.pdf', Letterhead::fileName('minimal', ['body' => 'Hello']));
+        $this->assertSame('letter-pad-minimal-letter.pdf', Letterhead::fileName('minimal', ['subject' => '../..//']));
+        $this->assertSame('നോട്ടീസ് 12.pdf', Letterhead::fileName('band', ['subject' => 'Re: നോട്ടീസ് 12']));
 
-        // What was typed is printed as text, never as code.
+        // Formatting from the editor is kept; anything that could run is removed; other fields print as plain text.
         $html = view('pdf.letterhead', ['design' => 'band', 'details' => Letterhead::details(), 'letter' => session(LetterPad::SESSION_KEY), 'primary' => '#aa0000', 'secondary' => '#111111'])->render();
-        $this->assertStringContainsString('Thank you &lt;b&gt;very&lt;/b&gt; much.', $html);
+        $this->assertStringContainsString('Thank you <strong>very</strong> much.', $html);
+        $this->assertStringContainsString('<li>Hosting</li>', $html);
+        $this->assertStringNotContainsString('alert(1)', $html);
         $this->assertStringContainsString('Mr Anil Kumar<br />', $html);
 
         $page->call('clearLetter')->assertSet('letter.body', '')->assertSee('letter=0', false);

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Livewire\EmailTools\LetterPad;
+use App\Models\Announcement;
 use App\Models\ChatMessage;
 use App\Models\Client;
 use App\Models\ClientFile;
@@ -10,6 +11,8 @@ use App\Models\Document;
 use App\Models\Expense;
 use App\Models\Invoice;
 use App\Models\JobApplication;
+use App\Models\OfficeAttachment;
+use App\Models\Policy;
 use App\Models\Poster;
 use App\Models\User;
 use App\Support\ExpenseFilters;
@@ -60,7 +63,38 @@ class FileController extends Controller
         $design = Letterhead::design(is_string($request->query('design')) ? $request->query('design') : null);
         $letter = $request->boolean('letter') ? (array) $request->session()->get(LetterPad::SESSION_KEY, []) : [];
 
-        return Letterhead::pdf($design, $letter)->stream(Letterhead::fileName($design, $letter !== []));
+        return Letterhead::pdf($design, $letter)->stream(Letterhead::fileName($design, $letter));
+    }
+
+    public function announcementPdf(Request $request, Announcement $announcement)
+    {
+        abort_unless($announcement->canBeReadBy($request->user()), 403);
+
+        return $this->onLetterPad($announcement->title, $announcement->body, $announcement->created_at, $announcement->attachments);
+    }
+
+    public function policyPdf(Request $request, Policy $policy)
+    {
+        abort_unless($policy->canBeReadBy($request->user()), 403);
+
+        return $this->onLetterPad($policy->title, $policy->body, $policy->updated_at, $policy->attachments);
+    }
+
+    /** A notice printed on the agency's letter pad (the design chosen on the Letter Pad page), named after its title. */
+    protected function onLetterPad(string $title, ?string $body, $date, $attachments)
+    {
+        $letter = Letterhead::notice($title, $body, $date, $attachments->pluck('original_name')->all());
+
+        return Letterhead::pdf(null, $letter)->download(Letterhead::fileName(Letterhead::design(), $letter));
+    }
+
+    /** A file attached to an announcement or policy. Always sent as a download, never opened inside the CRM. */
+    public function officeAttachment(Request $request, OfficeAttachment $attachment)
+    {
+        // A file is as private as the announcement or policy it belongs to.
+        abort_unless($attachment->attachable?->canBeReadBy($request->user()), 403);
+
+        return $this->download($attachment->path, $attachment->original_name);
     }
 
     public function invoiceUpload(Invoice $invoice)

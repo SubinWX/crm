@@ -43,7 +43,7 @@ class Letterhead
         'date' => ['nullable', 'string', 'max:60'],
         'recipient' => ['nullable', 'string', 'max:600'],
         'subject' => ['nullable', 'string', 'max:200'],
-        'body' => ['nullable', 'string', 'max:12000'],
+        'body' => ['nullable', 'string', 'max:40000'],   // formatted text from the editor
         'closing' => ['nullable', 'string', 'max:300'],
     ];
 
@@ -155,10 +155,30 @@ class Letterhead
         return 'data:image/svg+xml;base64,'.base64_encode("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' width='16' height='16'><path fill='{$color}' d='{$path}'/></svg>");
     }
 
-    /** The typed letter, trimmed; an entry is '' when left empty. */
+    /** The typed letter, trimmed; an entry is '' when left empty. The letter text is formatted text, cleaned of anything unsafe. */
     public static function cleanLetter(array $letter): array
     {
-        return collect(array_keys(self::LETTER_RULES))->mapWithKeys(fn ($key) => [$key => trim((string) ($letter[$key] ?? ''))])->all();
+        $clean = collect(array_keys(self::LETTER_RULES))->mapWithKeys(fn ($key) => [$key => trim((string) ($letter[$key] ?? ''))])->all();
+        $clean['body'] = (string) RichText::clean($clean['body']);
+
+        return $clean;
+    }
+
+    /**
+     * An announcement or policy laid out as a letter: its date, the title as the subject, the text,
+     * and the names of any attached files listed at the end.
+     *
+     * @param  string[]  $attachmentNames
+     */
+    public static function notice(string $title, ?string $body, ?\DateTimeInterface $date, array $attachmentNames = []): array
+    {
+        $html = RichText::forEditor($body);
+        if ($attachmentNames !== []) {
+            $html .= '<div><br><strong>Attached '.(count($attachmentNames) === 1 ? 'file' : 'files').':</strong></div><ul>'
+                .implode('', array_map(fn ($name) => '<li>'.e($name).'</li>', $attachmentNames)).'</ul>';
+        }
+
+        return ['date' => $date ? $date->format('j F Y') : '', 'recipient' => '', 'subject' => $title, 'body' => $html, 'closing' => ''];
     }
 
     public static function pdf(?string $design = null, array $letter = []): \Barryvdh\DomPDF\PDF
@@ -169,8 +189,20 @@ class Letterhead
         ])->setPaper('a4')->setOption(['isFontSubsettingEnabled' => true, 'isRemoteEnabled' => false]);
     }
 
-    public static function fileName(string $design, bool $withLetter): string
+    /**
+     * The name of the downloaded file. A letter is named after its subject ("Subject: Website renewal"
+     * gives "Website renewal.pdf"); without a subject, and for the blank letter pad, it is named after the design.
+     */
+    public static function fileName(string $design, array $letter = []): string
     {
-        return 'letter-pad-'.self::design($design).($withLetter ? '-letter' : '').'.pdf';
+        $letter = self::cleanLetter($letter);
+        $subject = (string) preg_replace('/^\s*(subject|sub|re)\s*[:\-]\s*/i', '', $letter['subject']);
+        // Keep letters, numbers (in any language), spaces and a few safe marks; everything else would upset a file system.
+        $subject = trim((string) preg_replace('/\s+/', ' ', (string) preg_replace('/[^\p{L}\p{M}\p{N} _\-().,&]+/u', ' ', $subject)), ' .');
+        if ($subject !== '') {
+            return rtrim(mb_substr($subject, 0, 80), ' .').'.pdf';
+        }
+
+        return 'letter-pad-'.self::design($design).(collect($letter)->filter()->isNotEmpty() ? '-letter' : '').'.pdf';
     }
 }

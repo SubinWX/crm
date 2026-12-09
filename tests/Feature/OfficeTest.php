@@ -5,10 +5,12 @@ namespace Tests\Feature;
 use App\Livewire\Assistant\Index as AssistantPage;
 use App\Livewire\Chat\Index as Chat;
 use App\Livewire\Chat\Notifier;
+use App\Livewire\Office\Announcements;
 use App\Livewire\Office\Documents;
 use App\Livewire\Office\MeetingNotes;
 use App\Livewire\Office\Policies;
 use App\Livewire\Office\Roadmap;
+use App\Models\Announcement;
 use App\Models\AssistantMessage;
 use App\Models\AttendanceRecord;
 use App\Models\ChatMessage;
@@ -17,12 +19,14 @@ use App\Models\Document;
 use App\Models\LeaveRequest;
 use App\Models\Lookup;
 use App\Models\MeetingNote;
+use App\Models\OfficeAttachment;
 use App\Models\Policy;
 use App\Models\RoadmapItem;
 use App\Models\Setting;
 use App\Models\Task;
 use App\Models\User;
 use App\Support\Assistant;
+use App\Support\Letterhead;
 use App\Support\MailSettings;
 use App\Support\PendingItems;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -326,5 +330,95 @@ class OfficeTest extends TestCase
 
         // An Admin gets the steps that apply to them: no attendance, but adding a client.
         $this->actingAs($this->subAdmin)->get('/')->assertSee('Add your first client')->assertDontSee('Check in for today');
+    }
+
+    public function test_announcements_and_policies_can_carry_files_and_download_on_the_letter_pad(): void
+    {
+        Storage::fake('local');
+        $pdf = fn (string $name) => UploadedFile::fake()->create($name, 120, 'application/pdf');
+
+        // An announcement with text and two files; a program file is refused.
+        $form = Livewire::actingAs($this->admin)->test(Announcements::class)->call('edit')
+            ->set('form.title', 'Office closed on Friday')->set('form.body', '<div>We are <strong>closed</strong> for Onam.</div>');
+        $form->set('uploads', [UploadedFile::fake()->create('virus.exe', 10)])->call('save')->assertHasErrors('uploads.0');
+        $form->set('uploads', [$pdf('circular.pdf'), $pdf('holiday-list.pdf')])->call('removeUpload', 1)->call('save')->assertHasNoErrors();
+
+        $announcement = Announcement::where('title', 'Office closed on Friday')->sole();
+        $file = $announcement->attachments()->sole();
+        $this->assertSame('circular.pdf', $file->original_name);
+        Storage::disk('local')->assertExists($file->path);
+
+        // Everyone sees the file and can download it and the letter pad PDF; guests cannot.
+        $this->actingAs($this->ravi)->get('/announcements')->assertOk()->assertSee('circular.pdf')->assertSee(route('announcements.pdf', $announcement), false);
+        $this->get(route('office-files.download', $file))->assertOk()->assertDownload('circular.pdf');
+        $response = $this->get(route('announcements.pdf', $announcement))->assertOk()->assertDownload('Office closed on Friday.pdf');
+        $this->assertStringStartsWith('%PDF', $response->getContent());
+        $letter = Letterhead::notice($announcement->title, $announcement->body, $announcement->created_at, ['circular.pdf']);
+        $this->assertStringContainsString('<strong>closed</strong>', $letter['body']);
+        $this->assertStringContainsString('<li>circular.pdf</li>', $letter['body']);
+        auth()->logout();
+        $this->get(route('office-files.download', $file))->assertRedirect(route('login'));
+        $this->get(route('announcements.pdf', $announcement))->assertRedirect(route('login'));
+
+        // Staff cannot attach or remove files.
+        Livewire::actingAs($this->ravi)->test(Announcements::class)->call('toggleRemoveFile', $file->id)->assertForbidden();
+
+        // A policy may be text, a file, or both, but not neither.
+        $policyForm = Livewire::actingAs($this->admin)->test(Policies::class)->call('edit')->set('form.title', 'Leave policy')->set('form.body', '');
+        $policyForm->call('save')->assertHasErrors('form.body');
+        $policyForm->set('uploads', [$pdf('leave-policy.pdf')])->call('save')->assertHasNoErrors();
+        $policy = Policy::where('title', 'Leave policy')->sole();
+        $policyFile = $policy->attachments()->sole();
+        $this->actingAs($this->ravi)->get('/policies')->assertOk()->assertSee('leave-policy.pdf');
+        $this->get(route('policies.pdf', $policy))->assertOk()->assertDownload('Leave policy.pdf');
+
+        // Removing its only file without adding text is refused; with text it goes, and the stored file with it.
+        $edit = Livewire::actingAs($this->admin)->test(Policies::class)->call('edit', $policy->id)->call('toggleRemoveFile', $policyFile->id);
+        $edit->call('save')->assertHasErrors('form.body');
+        // A file of another record cannot be removed through this form.
+        $edit->call('toggleRemoveFile', $file->id)->set('form.body', 'Twelve days of paid leave a year.')->call('save')->assertHasNoErrors();
+        $this->assertSame(0, $policy->attachments()->count());
+        Storage::disk('local')->assertMissing($policyFile->path);
+        Storage::disk('local')->assertExists($file->path);
+
+        // Deleting an announcement deletes its files.
+        Livewire::actingAs($this->admin)->test(Announcements::class)->call('delete', $announcement->id);
+        $this->assertSame(0, OfficeAttachment::count());
+        Storage::disk('local')->assertMissing($file->path);
+    }
+
+    public function test_an_announcement_or_policy_can_be_kept_for_managers_only(): void
+    {
+        Storage::fake('local');
+        Livewire::actingAs($this->admin)->test(Announcements::class)->call('edit')->assertSet('form.visible_to_all', true)->assertSee('Everyone can read this.')
+            ->set('form.title', 'Salary revision plan')->set('form.visible_to_all', false)
+            ->set('uploads', [UploadedFile::fake()->create('plan.pdf', 50, 'application/pdf')])->call('save')->assertHasNoErrors();
+        Livewire::actingAs($this->admin)->test(Announcements::class)->call('edit')->set('form.title', 'Team lunch on Monday')->call('save')->assertHasNoErrors();
+        Livewire::actingAs($this->admin)->test(Policies::class)->call('edit')->set('form.title', 'Appraisal guidelines')->set('form.body', 'For managers.')->set('form.visible_to_all', false)->call('save')->assertHasNoErrors();
+
+        $hidden = Announcement::where('title', 'Salary revision plan')->sole();
+        $policy = Policy::where('title', 'Appraisal guidelines')->sole();
+        $file = $hidden->attachments()->sole();
+
+        // Staff see neither, on the pages, the dashboard, the PDFs or the attached file.
+        $this->actingAs($this->ravi)->get('/announcements')->assertOk()->assertSee('Team lunch on Monday')->assertDontSee('Salary revision plan');
+        $this->get(route('dashboard'))->assertOk()->assertSee('Team lunch on Monday')->assertDontSee('Salary revision plan');
+        $this->get('/policies')->assertOk()->assertDontSee('Appraisal guidelines');
+        $this->get(route('announcements.pdf', $hidden))->assertForbidden();
+        $this->get(route('policies.pdf', $policy))->assertForbidden();
+        $this->get(route('office-files.download', $file))->assertForbidden();
+
+        // Managers (a Super Admin here, and staff who manage the team) see them, marked "Managers only".
+        $this->actingAs($this->admin)->get('/announcements')->assertOk()->assertSee('Salary revision plan')->assertSee('Managers only');
+        $this->get('/policies')->assertOk()->assertSee('Appraisal guidelines')->assertSee('Managers only');
+        $this->get(route('announcements.pdf', $hidden))->assertOk();
+        $this->get(route('office-files.download', $file))->assertOk();
+        $lead = User::factory()->create(['role' => User::ROLE_STAFF, 'permissions' => ['team.manage']]);
+        $this->actingAs($lead)->get('/announcements')->assertOk()->assertSee('Salary revision plan');
+        $this->get(route('policies.pdf', $policy))->assertOk();
+
+        // Ticking the box again opens it to everyone.
+        Livewire::actingAs($this->admin)->test(Policies::class)->call('edit', $policy->id)->assertSet('form.visible_to_all', false)->set('form.visible_to_all', true)->call('save')->assertHasNoErrors();
+        $this->actingAs($this->ravi)->get('/policies')->assertOk()->assertSee('Appraisal guidelines')->assertDontSee('Managers only');
     }
 }

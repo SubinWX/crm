@@ -79,6 +79,10 @@ Route::middleware(['auth:web', 'active', 'two-factor.setup'])->group(function ()
     Route::get('/announcements', Livewire\Office\Announcements::class)->name('announcements');
     Route::get('/knowledge-base', Livewire\Office\KnowledgeBase::class)->name('knowledge-base');
     Route::get('/policies', Livewire\Office\Policies::class)->name('policies');
+    // An announcement or a policy printed on the letter pad, and the files attached to them. Everyone signed in may read these.
+    Route::get('/announcements/{announcement}/pdf', [FileController::class, 'announcementPdf'])->name('announcements.pdf');
+    Route::get('/policies/{policy}/pdf', [FileController::class, 'policyPdf'])->name('policies.pdf');
+    Route::get('/office-files/{attachment}', [FileController::class, 'officeAttachment'])->name('office-files.download');
     Route::get('/meeting-notes', Livewire\Office\MeetingNotes::class)->name('meeting-notes');
     Route::get('/documents', Livewire\Office\Documents::class)->name('documents');
     Route::get('/documents/{document}/download', [FileController::class, 'document'])->name('documents.download');

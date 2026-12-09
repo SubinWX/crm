@@ -6,6 +6,7 @@ use App\Http\Middleware\EnsurePortalEmailIsVerified;
 use App\Http\Middleware\EnsurePortalUserIsActive;
 use App\Http\Middleware\EnsureTwoFactorSetUp;
 use App\Http\Middleware\EnsureUserIsActive;
+use App\Models\Announcement;
 use App\Models\Client;
 use App\Models\ClientFile;
 use App\Models\Equipment;
@@ -17,6 +18,7 @@ use App\Models\JobVacancy;
 use App\Models\Lead;
 use App\Models\LeaveRequest;
 use App\Models\Payment;
+use App\Models\Policy;
 use App\Models\PortalUser;
 use App\Models\Poster;
 use App\Models\Project;
@@ -52,6 +54,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Relation::enforceMorphMap([
+            'announcement' => Announcement::class,
+            'policy' => Policy::class,
             'user' => User::class,
             'client' => Client::class,
             'client_file' => ClientFile::class,

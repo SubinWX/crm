@@ -26,9 +26,17 @@
         .tagline { color: {{ $primary }}; letter-spacing: .4pt; }
         .contact { font-size: 8pt; line-height: 1.3; color: #44403c; }
         .contact td { padding: 0 0 1.4mm 0; vertical-align: top; }
+        .contact table { margin: 0; }
         .contact td.i { width: 5mm; }
         .contact img { width: 3mm; height: 3mm; margin-top: .3mm; }
-        .letter p { margin: 0 0 3.6mm; }
+        /* Text from the editor: bold, italic, headings, lists, quotes and links. */
+        .rich div, .rich p { margin: 0; }
+        .rich ul, .rich ol { margin: 2mm 0; padding-left: 6mm; }
+        .rich li { margin: .6mm 0; }
+        .rich h1 { font-size: 13pt; margin: 3mm 0 1.5mm; }
+        .rich h2, .rich h3 { font-size: 11.5pt; margin: 3mm 0 1.5mm; }
+        .rich blockquote { margin: 2mm 0; padding-left: 4mm; border-left: .6mm solid #d6d3d1; color: #44403c; }
+        .rich pre { font-family: 'DejaVu Sans Mono', monospace; font-size: 9pt; white-space: pre-wrap; }
         .letter .date { margin-bottom: 7mm; }
         .letter .to { margin-bottom: 7mm; }
         .letter .subject { font-weight: bold; margin-bottom: 5mm; }
@@ -73,7 +81,7 @@
     {{-- Contact details --}}
     @if ($contacts)
         @if ($design === 'minimal')
-            <div class="at contact" style="top: {{ 12 - $top }}mm; left: {{ 110 - $side }}mm; width: 80mm;">
+            <div class="at contact" style="top: {{ 11 - $top }}mm; left: {{ 92 - $side }}mm; width: 98mm;">
                 <table style="width: 100%; border-collapse: collapse;">
                     @foreach ($contacts as $icon => $value)
                         <tr><td style="text-align: right; padding-right: 2mm;">{{ $value }}</td><td class="i"><img src="{{ $lh::icon($icon, $primary) }}" alt=""></td></tr>
@@ -84,20 +92,30 @@
                 {{ $details['name'] }}@if ($details['website'] !== '') &nbsp;·&nbsp; {{ $details['website'] }} @endif
             </div>
         @elseif ($design === 'slant')
-            {{-- A row of details just above the footer shapes --}}
-            <div class="at contact" style="top: {{ 268 - $top }}mm; left: {{ 24 - $side }}mm; width: 162mm;">
-                <table style="width: 100%; border-collapse: collapse;">
-                    <tr>
-                        @foreach ($contacts as $icon => $value)
-                            <td class="i"><img src="{{ $lh::icon($icon, $primary) }}" alt=""></td>
-                            <td style="padding-right: 4mm; {{ $icon === 'pin' ? 'width: 52mm;' : 'white-space: nowrap;' }}">{{ $value }}</td>
-                        @endforeach
-                    </tr>
-                </table>
+            {{-- Just above the footer shapes: phone, email and website side by side, the address on its own line under them.
+                 The block is fixed by its bottom edge, so a long address grows upwards and never runs into the footer. --}}
+            @php $short = array_diff_key($contacts, ['pin' => 1]); @endphp
+            <div class="at contact" style="bottom: {{ 16 - $bottom }}mm; left: {{ 24 - $side }}mm; width: 162mm;">
+                @if ($short)
+                    <table style="border-collapse: collapse;">
+                        <tr>
+                            @foreach ($short as $icon => $value)
+                                <td class="i"><img src="{{ $lh::icon($icon, $primary) }}" alt=""></td>
+                                <td style="padding-right: 8mm; white-space: nowrap;">{{ $value }}</td>
+                            @endforeach
+                        </tr>
+                    </table>
+                @endif
+                @isset($contacts['pin'])
+                    <table style="width: 100%; border-collapse: collapse;">
+                        <tr><td class="i"><img src="{{ $lh::icon('pin', $primary) }}" alt=""></td><td>{{ $contacts['pin'] }}</td></tr>
+                    </table>
+                @endisset
             </div>
         @else
-            {{-- A short list at the bottom left, above the footer shapes --}}
-            <div class="at contact" style="top: {{ ($design === 'band' ? 281 : 277) - 5.2 * count($contacts) - $top }}mm; left: {{ ($design === 'band' ? 46 : 22) - $side }}mm; width: 100mm;">
+            {{-- A short list at the bottom left, above the footer shapes. Fixed by its bottom edge, so a long
+                 address that needs two lines pushes the list up instead of running into the footer. --}}
+            <div class="at contact" style="bottom: {{ ($design === 'band' ? 15 : 19) - $bottom }}mm; left: {{ ($design === 'band' ? 46 : 22) - $side }}mm; width: {{ $design === 'band' ? 140 : 106 }}mm;">
                 <table style="width: 100%; border-collapse: collapse;">
                     @foreach ($contacts as $icon => $value)
                         <tr><td class="i"><img src="{{ $lh::icon($icon, $primary) }}" alt=""></td><td>{{ $value }}</td></tr>
@@ -113,9 +131,7 @@
             @if ($letter['date'] !== '') <div class="date">{{ $letter['date'] }}</div> @endif
             @if ($letter['recipient'] !== '') <div class="to">{!! nl2br(e($letter['recipient'])) !!}</div> @endif
             @if ($letter['subject'] !== '') <div class="subject">{{ $letter['subject'] }}</div> @endif
-            @foreach (preg_split('/\R{2,}/', $letter['body'], -1, PREG_SPLIT_NO_EMPTY) as $paragraph)
-                <p>{!! nl2br(e(trim($paragraph))) !!}</p>
-            @endforeach
+            @if ($letter['body'] !== '') <div class="rich">{!! \App\Support\RichText::render($letter['body'], false, $primary) !!}</div> @endif
             @if ($letter['closing'] !== '') <div class="closing">{!! nl2br(e($letter['closing'])) !!}</div> @endif
         </div>
     @endif

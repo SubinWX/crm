@@ -76,7 +76,9 @@
                             </x-field>
                             <x-field label="Subject" name="letter.subject"><input class="input" type="text" wire:model="letter.subject" maxlength="200" placeholder="Subject: Website renewal"></x-field>
                             <x-field label="To" name="letter.recipient" class="md:col-span-2" hint="Name and address of the person you are writing to, one line each."><textarea class="input" rows="3" wire:model="letter.recipient" maxlength="600"></textarea></x-field>
-                            <x-field label="Letter" name="letter.body" class="md:col-span-2" hint="Leave an empty line between paragraphs. A long letter continues on a second page with the same design."><textarea class="input" rows="10" wire:model="letter.body" maxlength="12000" placeholder="Dear …,"></textarea></x-field>
+                            <x-field label="Letter" name="letter.body" class="md:col-span-2" hint="Use the buttons for bold, italic, headings, bullet or numbered lists and links. A long letter continues on a second page with the same design.">
+                                <x-editor model="letter.body" :value="$letter['body'] ?? ''" min-height="16rem" placeholder="Dear …," label="Letter text" />
+                            </x-field>
                             <x-field label="Sign-off" name="letter.closing" class="md:col-span-2" hint="For example: Yours sincerely, then your name and role on the next lines."><textarea class="input" rows="3" wire:model="letter.closing" maxlength="300"></textarea></x-field>
                         </div>
                         <div class="flex flex-wrap justify-end gap-2 border-t border-stone-200 px-4 py-3">

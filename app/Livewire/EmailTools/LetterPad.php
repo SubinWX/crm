@@ -91,13 +91,12 @@ class LetterPad extends Component
     public function download(bool $withLetter = false)
     {
         $letter = $withLetter ? $this->validLetter() : [];
-        $withLetter = collect($letter)->filter()->isNotEmpty();
         $design = Letterhead::design($this->design);
         $pdf = Letterhead::pdf($design, $letter)->output();
 
         return response()->streamDownload(function () use ($pdf) {
             echo $pdf;
-        }, Letterhead::fileName($design, $withLetter), ['Content-Type' => 'application/pdf']);
+        }, Letterhead::fileName($design, $letter), ['Content-Type' => 'application/pdf']);
     }
 
     /** Customise: the details, colours and default design, for everyone. */

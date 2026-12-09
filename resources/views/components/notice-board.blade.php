@@ -1,6 +1,6 @@
 {{-- Dashboard: current announcements, and the birthdays and work anniversaries of the next 7 days. Nothing is drawn when there is nothing to show. --}}
 @php
-    $notices = \App\Models\Announcement::query()->current()->limit(3)->get();
+    $notices = \App\Models\Announcement::query()->readableBy(auth()->user())->current()->limit(3)->get();
     $today = today_local();
     $occasions = collect();
     foreach (\App\Models\User::active()->get(['id', 'name', 'date_of_birth', 'joined_on', 'avatar_path', 'updated_at']) as $person) {

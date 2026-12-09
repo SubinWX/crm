@@ -156,6 +156,12 @@ class User extends Authenticatable
         return $this->role === self::ROLE_SUPER_ADMIN;
     }
 
+    /** Someone who looks after other people: Super Admins, Admins and staff who manage the team. */
+    public function isManager(): bool
+    {
+        return $this->isSuperAdmin() || ($this->is_active && ($this->isSubAdmin() || $this->hasPermission('team.manage')));
+    }
+
     public function isSubAdmin(): bool
     {
         return $this->role === self::ROLE_SUB_ADMIN;
