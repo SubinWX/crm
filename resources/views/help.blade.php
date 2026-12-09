@@ -312,6 +312,8 @@
                 </ol>
                 <h3>Email templates</h3>
                 <p><strong>Email Tools → Email Templates</strong> builds a complete email with a header and footer: choose a layout, write the heading and message, and add a button or a banner image if you need one. The footer takes your company name, address, phone and email. <strong>Copy email</strong> pastes into a new message; <strong>Copy HTML code</strong> is for email services such as Mailchimp or Brevo. Name a template and save it to reuse it. Saved templates are listed under <strong>Email Tools → Saved Email Templates</strong> and are shared with the team.</p>
+                <h3>Letter pad</h3>
+                <p><strong>Email Tools → Letter Pad</strong> gives you the agency's letter page as an A4 PDF. Pick one of the four designs and press <strong>Download blank PDF</strong>, or type a letter (date, to, subject, text and sign-off), press <strong>Update preview</strong> to check it and <strong>Download letter PDF</strong> to keep it. Letters are not stored in the CRM. The logo, phone, email, website, address and the two colours come from the company settings; a Super Admin changes them under the <strong>Customise</strong> tab on that page.</p>
                 <p>Both are built the way email programs need (tables and simple styles) and adjust to phone screens. Photos and logos must be at a public web address to show for the people you email.</p>
             </section>
 

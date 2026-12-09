@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Livewire\EmailTools\LetterPad;
 use App\Models\ChatMessage;
 use App\Models\Client;
 use App\Models\ClientFile;
@@ -13,6 +14,7 @@ use App\Models\Poster;
 use App\Models\User;
 use App\Support\ExpenseFilters;
 use App\Support\InvoicePdf;
+use App\Support\Letterhead;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -50,6 +52,15 @@ class FileController extends Controller
         $name = $invoice->number.'.pdf';
 
         return $request->boolean('inline') ? $pdf->stream($name) : $pdf->download($name);
+    }
+
+    /** The letter pad shown in the preview on the Letter Pad page: blank, or with the letter being typed there. */
+    public function letterPad(Request $request)
+    {
+        $design = Letterhead::design(is_string($request->query('design')) ? $request->query('design') : null);
+        $letter = $request->boolean('letter') ? (array) $request->session()->get(LetterPad::SESSION_KEY, []) : [];
+
+        return Letterhead::pdf($design, $letter)->stream(Letterhead::fileName($design, $letter !== []));
     }
 
     public function invoiceUpload(Invoice $invoice)

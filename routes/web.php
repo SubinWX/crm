@@ -92,6 +92,8 @@ Route::middleware(['auth:web', 'active', 'two-factor.setup'])->group(function ()
     Route::get('/email-tools/templates', Livewire\EmailTools\Template::class)->name('email-tools.templates');
     Route::get('/email-tools/saved-signatures', Livewire\EmailTools\SavedSignatures::class)->name('email-tools.saved-signatures');
     Route::get('/email-tools/saved-templates', Livewire\EmailTools\SavedTemplates::class)->name('email-tools.saved-templates');
+    Route::get('/letter-pad', Livewire\EmailTools\LetterPad::class)->name('letter-pad');
+    Route::get('/letter-pad/pdf', [FileController::class, 'letterPad'])->name('letter-pad.pdf');
 
     // Careers (team side): vacancies and the applications received. Resumes are private files.
     Route::middleware('can:careers.manage')->group(function () {

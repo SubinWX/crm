@@ -60,6 +60,7 @@
                 ['email-tools.saved-signatures', 'Saved Signatures', 'document', true, 'email-tools.saved-signatures'],
                 ['email-tools.templates', 'Email Templates', 'document', true, 'email-tools.templates'],
                 ['email-tools.saved-templates', 'Saved Email Templates', 'document', true, 'email-tools.saved-templates'],
+                ['letter-pad', 'Letter Pad', 'document', true, 'letter-pad'],
             ]],
             ['Finance', 'cash', [
                 ['reports', 'Reports', 'document', $user->can('finance'), 'reports'],
