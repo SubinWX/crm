@@ -100,6 +100,22 @@ class OfficeTest extends TestCase
         $this->assertSame(1, MeetingNote::count());
     }
 
+    public function test_a_meeting_note_can_be_about_a_custom_name(): void
+    {
+        Livewire::actingAs($this->hr)->test(MeetingNotes::class)->call('edit')->set('form.user_id', 'custom')->set('form.title', 'Vendor call')->set('form.notes', '<div>Prices agreed.</div>')
+            ->call('save')->assertHasErrors('form.custom_name')
+            ->set('form.custom_name', 'Rahul from ABC Traders')->call('save')->assertHasNoErrors()->assertSee('Rahul from ABC Traders');
+        $note = MeetingNote::firstOrFail();
+        $this->assertSame([null, 'Rahul from ABC Traders', false, $this->hr->id], [$note->user_id, $note->custom_name, $note->shared, $note->created_by]);
+
+        // Only the writer and Super Admins see it or change it.
+        Livewire::actingAs($this->subAdmin)->test(MeetingNotes::class)->assertDontSee('Vendor call')->call('delete', $note->id)->assertForbidden();
+        Livewire::actingAs($this->ravi)->test(MeetingNotes::class)->assertDontSee('Vendor call');
+        Livewire::actingAs($this->admin)->test(MeetingNotes::class)->set('person', 'custom')->assertSee('Vendor call')
+            ->call('edit', $note->id)->assertSet('form.user_id', 'custom')->set('form.custom_name', 'Rahul K')->call('save')->assertHasNoErrors();
+        $this->assertSame('Rahul K', $note->fresh()->custom_name);
+    }
+
     public function test_everyone_uploads_documents_and_only_the_right_people_open_them(): void
     {
         Storage::fake('local');

@@ -350,7 +350,7 @@
                 <ul>
                     <li><strong>Office → Documents</strong> — upload your own papers (ID proof, certificates, letters). Only you, your managers and Super Admins can open them. Filter by category or date, search, and click a column heading to sort.@if ($can('admin')) As a Super Admin you can tick <em>Company document</em> so that everyone can open a file, and you can upload a document for another person with <em>Belongs to</em>.@endif</li>
                     <li><strong>Office → Rules &amp; Policies</strong> — the company’s rules, the same for everyone.@if ($can('admin')) As a Super Admin you add, edit and delete them there.@endif</li>
-                    <li><strong>Office → Meeting Notes</strong> — notes of reviews and one-to-one meetings held with you.@if ($can('staff.manage') || $can('team.manage')) You can add a note about a person; untick “can read this note” to keep it for managers only.@endif</li>
+                    <li><strong>Office → Meeting Notes</strong> — notes of reviews and one-to-one meetings held with you.@if ($can('staff.manage') || $can('team.manage')) You can add a note about a person; untick “can read this note” to keep it for managers only. For a meeting with someone outside the team, choose <strong>Custom name…</strong> and type the name; only you and Super Admins see that note.@endif</li>
                 </ul>
             </section>
 
