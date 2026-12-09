@@ -350,4 +350,17 @@ class CareersTest extends TestCase
         Livewire::actingAs($this->admin)->test(Manage::class, ['tab' => 'vacancies'])->call('createVacancy')
             ->assertViewHas('departments', fn ($list) => ! $list->contains('Video') && $list->contains('SEO'));
     }
+
+    public function test_the_job_list_for_other_websites_shows_open_jobs_and_may_be_framed(): void
+    {
+        JobVacancy::query()->delete();
+        JobVacancy::create(['title' => 'Embed Tester', 'slug' => 'embed-tester', 'employment_type' => 'full_time', 'status' => 'open', 'location' => 'Kochi', 'description' => 'x']);
+        JobVacancy::create(['title' => 'Hidden Draft', 'slug' => 'hidden-draft', 'employment_type' => 'full_time', 'status' => 'draft', 'description' => 'x']);
+
+        $page = $this->get('/careers/embed')->assertOk()->assertSee('Embed Tester')->assertSee('/careers/embed-tester')->assertDontSee('Hidden Draft');
+        $this->assertFalse($page->headers->has('X-Frame-Options'));
+        $this->assertSame('frame-ancestors *', $page->headers->get('Content-Security-Policy'));
+        // Every other page still refuses to be framed.
+        $this->assertSame('SAMEORIGIN', $this->get('/careers')->headers->get('X-Frame-Options'));
+    }
 }

@@ -14,6 +14,7 @@ use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SupportAttachmentController;
 use App\Livewire;
 use App\Models\Client;
+use App\Models\JobVacancy;
 use App\Support\InvoicePdf;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -230,6 +231,9 @@ Route::get('/site/logo', [BrandingController::class, 'siteLogo'])->name('site.lo
 Route::get('/site/banner/{page}', [BrandingController::class, 'siteBanner'])->name('site.banner');
 Route::get('/site/cta-image/{page}', [BrandingController::class, 'siteCtaImage'])->name('site.cta-image');
 Route::get('/site/client-logo/{file}', [BrandingController::class, 'clientLogo'])->name('site.client-logo');
+// The open positions as plain rows, for showing inside a frame on another website. Read-only: nothing can be changed from it.
+Route::get('/careers/embed', fn () => response()->view('careers.embed', ['vacancies' => JobVacancy::accepting()->latest()->get()])
+    ->header('Content-Security-Policy', 'frame-ancestors *'))->name('careers.embed');
 Route::get('/careers/general-application', Livewire\Careers\Apply::class)->name('careers.general');
 Route::get('/careers/{slug}', Livewire\Careers\Apply::class)->name('careers.show');
 

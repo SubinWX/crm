@@ -104,6 +104,27 @@
                     </div>
                 </div>
             </section>
+
+            {{-- Job list for other websites --}}
+            @php
+                $embedUrl = route('careers.embed');
+                $embedCode = '<iframe id="careers-list" src="'.$embedUrl.'" title="Open positions" style="width:100%;height:600px;border:0;"></iframe>'."\n"
+                    .'<script>window.addEventListener("message",function(e){if(e.origin==="'.rtrim(url('/'), '/').'"&&e.data&&e.data.careersEmbedHeight){document.getElementById("careers-list").style.height=e.data.careersEmbedHeight+"px";}});</script>';
+            @endphp
+            <section class="card" x-data="{ done: false }">
+                <div class="card-header flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="card-title">Show the jobs on another website</h2>
+                    <div class="flex gap-2">
+                        <a href="{{ $embedUrl }}" target="_blank" rel="noopener" class="btn-secondary btn-sm">Preview</a>
+                        <button type="button" class="btn-primary btn-sm" x-on:click="navigator.clipboard.writeText($refs.code.value); done = true; setTimeout(() => done = false, 1500)" x-text="done ? 'Copied' : 'Copy code'">Copy code</button>
+                    </div>
+                </div>
+                <div class="space-y-2 p-4 sm:p-5">
+                    <p class="text-sm text-stone-600">Paste this code into any page of your website. It shows every open position as one row each, always up to date, and each row opens the job on your careers page in a new tab.</p>
+                    <textarea x-ref="code" class="input font-mono text-xs" rows="4" readonly x-on:focus="$el.select()" aria-label="Code for your website">{{ $embedCode }}</textarea>
+                    <p class="text-xs text-stone-500">The second line makes the list grow to fit the jobs. If your website builder removes it, the list still shows in a 600-pixel-tall box.</p>
+                </div>
+            </section>
         @endif
 
         {{-- Call to action --}}
