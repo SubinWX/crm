@@ -87,6 +87,9 @@ Route::middleware(['auth:web', 'active', 'two-factor.setup'])->group(function ()
     Route::get('/meeting-notes', Livewire\Office\MeetingNotes::class)->name('meeting-notes');
     Route::get('/documents', Livewire\Office\Documents::class)->name('documents');
     Route::get('/documents/{document}/download', [FileController::class, 'document'])->name('documents.download');
+    // The company's own papers: Super Admins, and Admins for the ones shared with them. Checked again inside the screen and the download.
+    Route::get('/official-documents', Livewire\Office\OfficialDocuments::class)->name('official-documents');
+    Route::get('/official-documents/{officialDocument}/download', [FileController::class, 'officialDocument'])->name('official-documents.download');
     Route::get('/timeline', Livewire\Office\Roadmap::class)->name('roadmap');
     Route::get('/chat', Livewire\Chat\Index::class)->name('chat');
     Route::get('/chat/attachments/{message}', [FileController::class, 'chatAttachment'])->name('chat.attachment');

@@ -12,6 +12,7 @@ use App\Models\Expense;
 use App\Models\Invoice;
 use App\Models\JobApplication;
 use App\Models\OfficeAttachment;
+use App\Models\OfficialDocument;
 use App\Models\Policy;
 use App\Models\Poster;
 use App\Models\User;
@@ -211,6 +212,14 @@ class FileController extends Controller
         abort_unless($document->canBeOpenedBy($request->user()), 403);
 
         return $this->download($document->path, $document->original_name);
+    }
+
+    /** Office → Official Documents: Super Admins, and Admins when the document is shared with them. */
+    public function officialDocument(Request $request, OfficialDocument $officialDocument)
+    {
+        abort_unless($officialDocument->canBeOpenedBy($request->user()), 403);
+
+        return $this->download($officialDocument->path, $officialDocument->original_name);
     }
 
     protected function download(string $path, string $name)

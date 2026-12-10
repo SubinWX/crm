@@ -8,6 +8,7 @@ use App\Livewire\Chat\Notifier;
 use App\Livewire\Office\Announcements;
 use App\Livewire\Office\Documents;
 use App\Livewire\Office\MeetingNotes;
+use App\Livewire\Office\OfficialDocuments;
 use App\Livewire\Office\Policies;
 use App\Livewire\Office\Roadmap;
 use App\Models\Announcement;
@@ -20,6 +21,7 @@ use App\Models\LeaveRequest;
 use App\Models\Lookup;
 use App\Models\MeetingNote;
 use App\Models\OfficeAttachment;
+use App\Models\OfficialDocument;
 use App\Models\Policy;
 use App\Models\RoadmapItem;
 use App\Models\Setting;
@@ -436,5 +438,42 @@ class OfficeTest extends TestCase
         // Ticking the box again opens it to everyone.
         Livewire::actingAs($this->admin)->test(Policies::class)->call('edit', $policy->id)->assertSet('form.visible_to_all', false)->set('form.visible_to_all', true)->call('save')->assertHasNoErrors();
         $this->actingAs($this->ravi)->get('/policies')->assertOk()->assertSee('Appraisal guidelines')->assertDontSee('Managers only');
+    }
+
+    public function test_official_documents_are_kept_by_super_admins_and_shared_with_admins_one_by_one(): void
+    {
+        Storage::fake('local');
+        $this->actingAs($this->ravi)->get('/official-documents')->assertForbidden();
+        $this->actingAs($this->ravi)->get(route('dashboard'))->assertDontSee('Official Documents');
+        $this->actingAs($this->subAdmin)->get('/official-documents')->assertOk()->assertSee('Nothing has been shared with Admins yet')->assertDontSee('Add official document');
+        Livewire::actingAs($this->subAdmin)->test(OfficialDocuments::class)->call('edit')->assertForbidden();
+
+        $page = Livewire::actingAs($this->admin)->test(OfficialDocuments::class);
+        $page->call('edit')->call('save')->assertHasErrors(['form.name', 'form.category', 'file'])
+            ->set('form.name', 'GST certificate')->set('form.category', 'tax')->set('file', UploadedFile::fake()->create('gst.pdf', 50, 'application/pdf'))
+            ->call('save')->assertHasNoErrors()->assertSee('GST certificate')->assertSee('Super Admins only');
+        $doc = OfficialDocument::firstOrFail();
+        $this->assertFalse($doc->shared_with_admins);
+        Storage::disk('local')->assertExists($doc->path);
+
+        // Not shared: the Admin neither sees nor downloads it.
+        $this->actingAs($this->subAdmin)->get('/official-documents')->assertDontSee('GST certificate');
+        $this->actingAs($this->subAdmin)->get(route('official-documents.download', $doc))->assertForbidden();
+        $this->actingAs($this->admin)->get(route('official-documents.download', $doc))->assertOk();
+
+        // Shared: the Admin reads it but cannot change, share or delete it. Staff still cannot.
+        $page->call('toggleShare', $doc->id);
+        $this->actingAs($this->subAdmin)->get('/official-documents')->assertSee('GST certificate');
+        $this->actingAs($this->subAdmin)->get(route('official-documents.download', $doc))->assertOk();
+        $this->actingAs($this->ravi)->get(route('official-documents.download', $doc))->assertForbidden();
+        Livewire::actingAs($this->subAdmin)->test(OfficialDocuments::class)->call('toggleShare', $doc->id)->assertForbidden();
+        Livewire::actingAs($this->subAdmin)->test(OfficialDocuments::class)->call('delete', $doc->id)->assertForbidden();
+
+        $page = Livewire::actingAs($this->admin)->test(OfficialDocuments::class);
+        $page->call('edit', $doc->id)->set('form.name', 'GST certificate 2026')->call('save')->assertHasNoErrors();
+        $this->assertSame('GST certificate 2026', $doc->fresh()->name);
+        $page->call('delete', $doc->id);
+        Storage::disk('local')->assertMissing($doc->path);
+        $this->assertSame(0, OfficialDocument::count());
     }
 }

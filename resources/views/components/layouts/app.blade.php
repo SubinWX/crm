@@ -31,6 +31,7 @@
                 ['announcements', 'Announcements', 'bell', true, 'announcements'],
                 ['knowledge-base', 'Knowledge Base', 'book', true, 'knowledge-base'],
                 ['documents', 'Documents', 'document', true, 'documents'],
+                ['official-documents', 'Official Documents', 'document', \App\Models\OfficialDocument::openTo($user), 'official-documents'],
                 ['policies', 'Rules & Policies', 'book', true, 'policies'],
                 ['meeting-notes', 'Meeting Notes', 'document', true, 'meeting-notes'],
             ]],
