@@ -34,7 +34,7 @@ class ExportController extends Controller
         return $this->csv('clients', ['Name', 'Primary contact', 'Email', 'Phone 1', 'Phone 2', 'Website', 'Location', 'Billing address', 'Industry', 'Work types', 'Client By', 'Referred By', 'Account manager', 'Status', 'Tax ID / GSTIN', 'Join date', 'Notes'],
             $query, fn (Client $c) => [
                 $c->name, $c->contact_name, $c->email, $c->phone1, $c->phone2, $c->website, $c->location, $c->billing_address,
-                $c->industry?->name, $c->workTypes->pluck('name')->implode('; '), $c->acquisitionSource?->name, $c->referrer?->name,
+                $c->industry?->name, $c->workTypes->pluck('name')->implode('; '), $c->acquisitionSource?->name, $c->referrer?->name ?? $c->referrer_name,
                 $c->accountManager?->name, $c->isArchived() ? 'Archived' : (Client::STATUSES[$c->status] ?? $c->status), $c->tax_id, $c->join_date?->format('Y-m-d'), plain_text($c->notes),
             ]);
     }

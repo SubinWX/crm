@@ -261,6 +261,24 @@ class AccessControlTest extends TestCase
         $this->assertSame(1, PaymentFilters::apply(Payment::query(), ['unallocated' => '1'])->count());
     }
 
+    public function test_a_client_can_have_a_custom_referrer_name_instead_of_one_from_the_list(): void
+    {
+        $partner = Lookup::create(['type' => 'referrer', 'name' => 'Partner Agency', 'is_active' => true]);
+
+        Livewire::actingAs($this->admin)->test(ClientForm::class)->set('form.name', 'Referral Co')
+            ->set('form.referrer_id', 'custom')->call('save')->assertHasErrors('form.referrer_name')
+            ->set('form.referrer_name', 'Anil from XYZ Studio')->call('save')->assertHasNoErrors();
+        $client = Client::where('name', 'Referral Co')->firstOrFail();
+        $this->assertSame([null, 'Anil from XYZ Studio'], [$client->referrer_id, $client->referrer_name]);
+        $this->actingAs($this->admin)->get(route('clients.show', $client))->assertOk()->assertSee('Anil from XYZ Studio');
+
+        // Editing shows the custom choice; picking one from the list clears the typed name.
+        Livewire::actingAs($this->admin)->test(ClientForm::class, ['client' => $client])->assertSet('form.referrer_id', 'custom')->assertSet('form.referrer_name', 'Anil from XYZ Studio')
+            ->set('form.referrer_id', (string) $partner->id)->call('save')->assertHasNoErrors();
+        $this->assertSame([$partner->id, null], [$client->fresh()->referrer_id, $client->fresh()->referrer_name]);
+        Livewire::actingAs($this->admin)->test(ClientForm::class, ['client' => $client->fresh()])->set('form.referrer_id', 'not-a-referrer')->call('save')->assertHasErrors('form.referrer_id');
+    }
+
     public function test_client_logo_and_user_headshot_can_be_added_updated_and_removed(): void
     {
         // Client logo on create.

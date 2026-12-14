@@ -85,7 +85,7 @@ class WorkspaceExtrasTest extends TestCase
         $this->meera->update(['date_of_birth' => '1995-11-14', 'joined_on' => '2024-11-12']);
         $this->ravi->update(['date_of_birth' => '1990-12-25', 'joined_on' => '2026-11-12']);
         $this->actingAs($this->ravi)->get('/')->assertSee('Meera Staff')->assertSee('Birthday')->assertSee('2 years with us')->assertSee('Today')->assertSee('Sat, 14 Nov')
-            ->assertDontSee('0 years with us')->assertDontSee('1995');
+            ->assertDontSee('0 years with us')->assertDontSee('Nov 1995')->assertDontSee('1995-11');   // the birth year is not shown (a bare "1995" can turn up inside a random page token)
     }
 
     public function test_subscriptions_track_cost_and_renewals_for_finance_only(): void

@@ -89,7 +89,7 @@
                         <h3>Add a client</h3>
                         <ol>
                             <li>Click <strong>New Client</strong>.</li>
-                            <li>Fill in the company, the primary contact and how they found you (<em>Client By</em>, <em>Referred By</em>). You can add a brand logo.</li>
+                            <li>Fill in the company, the primary contact and how they found you (<em>Client By</em>, <em>Referred By</em>). For a referrer who is not in the list, choose <em>Custom name…</em> and type the name. You can add a brand logo.</li>
                             <li>Tick the work types they take. Optionally add their first hosting record on the same form.</li>
                             <li>Save. Every Super Admin is notified in the app and by email.</li>
                         </ol>

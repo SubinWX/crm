@@ -91,11 +91,17 @@
                         </select>
                     </x-field>
                     <x-field label="Referred By" name="form.referrer_id" hint="Person or partner who referred them.">
-                        <select class="input" wire:model="form.referrer_id">
+                        <select class="input" wire:model.live="form.referrer_id">
                             <option value="">No referrer</option>
                             @foreach ($referrers as $o) <option value="{{ $o->id }}">{{ $o->name }}{{ $o->is_active ? '' : ' (inactive)' }}</option> @endforeach
+                            <option value="custom">Custom name…</option>
                         </select>
                     </x-field>
+                    @if (($form['referrer_id'] ?? '') === 'custom')
+                        <x-field label="Referrer name" name="form.referrer_name" required hint="Type the name of the person or partner. It is saved for this client only.">
+                            <input class="input" type="text" wire:model="form.referrer_name" maxlength="255" placeholder="e.g. Anil from XYZ Studio">
+                        </x-field>
+                    @endif
                 </div>
             </section>
 

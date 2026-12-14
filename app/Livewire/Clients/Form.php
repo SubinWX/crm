@@ -26,12 +26,15 @@ class Form extends Component
 
     public bool $removeLogo = false;
 
+    /** The "Referred By" choice for a typed name (a referrer who is not in the saved list). */
+    public const CUSTOM_REFERRER = 'custom';
+
     public ?Client $client = null;
 
     public array $form = [
         'name' => '', 'contact_name' => '', 'email' => '', 'phone1' => '', 'phone2' => '', 'website' => '',
         'billing_address' => '', 'location' => '', 'industry_id' => '', 'join_date' => '', 'status' => 'active',
-        'account_manager_id' => '', 'notes' => '', 'acquisition_source_id' => '', 'referrer_id' => '',
+        'account_manager_id' => '', 'notes' => '', 'acquisition_source_id' => '', 'referrer_id' => '', 'referrer_name' => '',
         'tax_id' => '', 'state_code' => '', 'preferred_channel' => '',
     ];
 
@@ -70,6 +73,10 @@ class Form extends Component
                 $value = $client->{$key};
                 $this->form[$key] = $value instanceof \DateTimeInterface ? $value->format('Y-m-d') : (string) ($value ?? '');
             }
+            // A typed referrer name shows as the "Custom name…" choice.
+            if ($this->form['referrer_id'] === '' && $this->form['referrer_name'] !== '') {
+                $this->form['referrer_id'] = self::CUSTOM_REFERRER;
+            }
             $this->bulkOptOut = $client->bulk_opt_out_at !== null;
             $this->workTypeIds = $client->workTypes()->pluck('lookups.id')->map(fn ($id) => (int) $id)->all();
         } else {
@@ -98,7 +105,8 @@ class Form extends Component
             'form.account_manager_id' => ['nullable', 'exists:users,id'],
             'form.notes' => ['nullable', 'string', 'max:20000'],
             'form.acquisition_source_id' => $lookup('acquisition_source'),
-            'form.referrer_id' => $lookup('referrer'),
+            'form.referrer_id' => ($this->form['referrer_id'] ?? '') === self::CUSTOM_REFERRER ? ['required'] : $lookup('referrer'),
+            'form.referrer_name' => [($this->form['referrer_id'] ?? '') === self::CUSTOM_REFERRER ? 'required' : 'nullable', 'string', 'max:255'],
             'form.tax_id' => ['nullable', 'string', 'max:40'],
             'form.state_code' => ['nullable', Rule::in(array_keys(Gst::STATES))],
             'form.preferred_channel' => ['nullable', Rule::in(array_keys(Client::CHANNELS))],
@@ -152,6 +160,10 @@ class Form extends Component
 
         // Only the fields that are on the form. Anything else the browser adds (a file path, who created it, the archive date) is dropped.
         $data = collect($this->form)->only(array_keys(get_class_vars(static::class)['form']))->map(fn ($v) => $v === '' ? null : $v)->all();
+        // Either a referrer from the list or a typed name, never both.
+        $customReferrer = $data['referrer_id'] === self::CUSTOM_REFERRER;
+        $data['referrer_name'] = $customReferrer ? trim((string) $data['referrer_name']) : null;
+        $data['referrer_id'] = $customReferrer ? null : $data['referrer_id'];
         $creating = $this->client === null;
 
         $client = DB::transaction(function () use ($data, $creating) {

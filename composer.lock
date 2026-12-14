@@ -8,16 +8,16 @@
     "packages": [
         {
             "name": "anthropic-ai/sdk",
-            "version": "v1.19.0",
+            "version": "v1.20.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/anthropics/anthropic-sdk-php.git",
-                "reference": "597843152f4df84ac514dbd0557bc4b483c38031"
+                "reference": "c7167257bce7b9ace950ae42a7975713a08dc59e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/anthropics/anthropic-sdk-php/zipball/597843152f4df84ac514dbd0557bc4b483c38031",
-                "reference": "597843152f4df84ac514dbd0557bc4b483c38031",
+                "url": "https://api.github.com/repos/anthropics/anthropic-sdk-php/zipball/c7167257bce7b9ace950ae42a7975713a08dc59e",
+                "reference": "c7167257bce7b9ace950ae42a7975713a08dc59e",
                 "shasum": ""
             },
             "require": {
@@ -67,9 +67,9 @@
             "description": "Anthropic PHP SDK",
             "support": {
                 "issues": "https://github.com/anthropics/anthropic-sdk-php/issues",
-                "source": "https://github.com/anthropics/anthropic-sdk-php/tree/v1.19.0"
+                "source": "https://github.com/anthropics/anthropic-sdk-php/tree/v1.20.0"
             },
-            "time": "2026-12-09T18:48:03+00:00"
+            "time": "2026-12-10T18:12:18+00:00"
         },
         {
             "name": "bacon/bacon-qr-code",

@@ -56,7 +56,7 @@
                             'Join date' => $client->join_date ? fmt_date($client->join_date) : null,
                             'Account manager' => $client->accountManager?->name,
                             'Client By' => $client->acquisitionSource?->name,
-                            'Referred By' => $client->referrer?->name,
+                            'Referred By' => $client->referrer?->name ?? $client->referrer_name,
                             'Preferred channel' => \App\Models\Client::CHANNELS[$client->preferred_channel] ?? null,
                             'Tax ID / GSTIN' => $client->tax_id,
                         ];
